@@ -1,0 +1,43 @@
+{
+  "bill_no": "BG-42-038",
+  "bill_date": "2026-11-11",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "phone_photo",
+  "scenario": "clean",
+  "gst_rate": "0.05",
+  "subtotal": "723.24",
+  "tax_total": "36.16",
+  "discount_total": "0.00",
+  "bill_total": "759.40",
+  "items": [
+    {
+      "name": "Ace Proxyvon Tablet",
+      "qty": 3,
+      "unit_price": "65.25",
+      "amount": "195.75",
+      "batch": "B42381",
+      "expiry": "12/2027",
+      "date": "2026-11-11"
+    },
+    {
+      "name": "Allegra 180mg Tablet",
+      "qty": 2,
+      "unit_price": "226.08",
+      "amount": "452.16",
+      "batch": "B42382",
+      "expiry": "12/2027",
+      "date": "2026-11-11"
+    },
+    {
+      "name": "Aten 25 Tablet",
+      "qty": 3,
+      "unit_price": "25.11",
+      "amount": "75.33",
+      "batch": "B42383",
+      "expiry": "12/2027",
+      "date": "2026-11-11"
+    }
+  ],
+  "planted_errors": []
+}

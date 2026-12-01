@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-028",
+  "bill_date": "2026-11-01",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "clean",
+  "scenario": "arithmetic_total",
+  "gst_rate": "0.05",
+  "subtotal": "1395.62",
+  "tax_total": "69.78",
+  "discount_total": "0.00",
+  "bill_total": "1490.40",
+  "items": [
+    {
+      "name": "Amaryl M 1mg Tablet PR",
+      "qty": 2,
+      "unit_price": "218.56",
+      "amount": "437.12",
+      "batch": "B42281",
+      "expiry": "12/2027",
+      "date": "2026-11-01"
+    },
+    {
+      "name": "Axcer 90mg Tablet",
+      "qty": 2,
+      "unit_price": "378.00",
+      "amount": "756.00",
+      "batch": "B42282",
+      "expiry": "12/2027",
+      "date": "2026-11-01"
+    },
+    {
+      "name": "Amrox-LS Syrup",
+      "qty": 3,
+      "unit_price": "67.50",
+      "amount": "202.50",
+      "batch": "B42283",
+      "expiry": "12/2027",
+      "date": "2026-11-01"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": null,
+      "expected_overcharge": "25.00"
+    }
+  ]
+}

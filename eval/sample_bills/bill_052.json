@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-052",
+  "bill_date": "2026-11-25",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "clean",
+  "scenario": "ceiling_price",
+  "gst_rate": "0.05",
+  "subtotal": "328.64",
+  "tax_total": "16.43",
+  "discount_total": "0.00",
+  "bill_total": "345.07",
+  "items": [
+    {
+      "name": "Atorlip 10 Tablet",
+      "qty": 1,
+      "unit_price": "89.15",
+      "amount": "89.15",
+      "batch": "C42521",
+      "expiry": "12/2027",
+      "date": "2026-11-25"
+    },
+    {
+      "name": "Ascoril LS Junior Syrup",
+      "qty": 2,
+      "unit_price": "86.40",
+      "amount": "172.80",
+      "batch": "B42522",
+      "expiry": "12/2027",
+      "date": "2026-11-25"
+    },
+    {
+      "name": "Akt 4 Kit",
+      "qty": 3,
+      "unit_price": "22.23",
+      "amount": "66.69",
+      "batch": "B42523",
+      "expiry": "12/2027",
+      "date": "2026-11-25"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "ceiling_price",
+      "line_no": 1,
+      "expected_overcharge": "3.00"
+    }
+  ]
+}

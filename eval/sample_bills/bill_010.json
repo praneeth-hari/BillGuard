@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-010",
+  "bill_date": "2026-11-11",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "clean",
+  "scenario": "arithmetic_total",
+  "gst_rate": "0.05",
+  "subtotal": "240.00",
+  "tax_total": "12.00",
+  "discount_total": "0.00",
+  "bill_total": "277.00",
+  "items": [
+    {
+      "name": "Acivir Cream",
+      "qty": 1,
+      "unit_price": "131.77",
+      "amount": "131.77",
+      "batch": "B42101",
+      "expiry": "12/2027",
+      "date": "2026-11-11"
+    },
+    {
+      "name": "Acnesol Gel",
+      "qty": 1,
+      "unit_price": "78.30",
+      "amount": "78.30",
+      "batch": "B42102",
+      "expiry": "12/2027",
+      "date": "2026-11-11"
+    },
+    {
+      "name": "Alrgee 120mg Tablet",
+      "qty": 1,
+      "unit_price": "29.93",
+      "amount": "29.93",
+      "batch": "B42103",
+      "expiry": "12/2027",
+      "date": "2026-11-11"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": null,
+      "expected_overcharge": "25.00"
+    }
+  ]
+}

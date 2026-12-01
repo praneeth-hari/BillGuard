@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-006",
+  "bill_date": "2026-11-07",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "poor_scan",
+  "scenario": "above_mrp",
+  "gst_rate": "0.05",
+  "subtotal": "680.28",
+  "tax_total": "34.01",
+  "discount_total": "0.00",
+  "bill_total": "714.29",
+  "items": [
+    {
+      "name": "Ancool Oral Suspension Sugar Free",
+      "qty": 3,
+      "unit_price": "154.40",
+      "amount": "463.20",
+      "batch": "B42061",
+      "expiry": "12/2027",
+      "date": "2026-11-07"
+    },
+    {
+      "name": "Acenext P 100mg/325mg Tablet",
+      "qty": 3,
+      "unit_price": "52.20",
+      "amount": "156.60",
+      "batch": "B42062",
+      "expiry": "12/2027",
+      "date": "2026-11-07"
+    },
+    {
+      "name": "Advent 228.5mg Dry Syrup",
+      "qty": 1,
+      "unit_price": "60.48",
+      "amount": "60.48",
+      "batch": "B42063",
+      "expiry": "12/2027",
+      "date": "2026-11-07"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "above_mrp",
+      "line_no": 1,
+      "expected_overcharge": "45.00"
+    }
+  ]
+}

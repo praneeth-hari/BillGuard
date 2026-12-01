@@ -1,0 +1,58 @@
+{
+  "bill_no": "BG-42-014",
+  "bill_date": "2026-11-15",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "phone_photo",
+  "scenario": "duplicate",
+  "gst_rate": "0.05",
+  "subtotal": "1112.59",
+  "tax_total": "55.63",
+  "discount_total": "0.00",
+  "bill_total": "1168.22",
+  "items": [
+    {
+      "name": "Atarax Syrup",
+      "qty": 3,
+      "unit_price": "99.23",
+      "amount": "297.69",
+      "batch": "B42141",
+      "expiry": "12/2027",
+      "date": "2026-11-15"
+    },
+    {
+      "name": "Aptimust Syrup",
+      "qty": 3,
+      "unit_price": "116.91",
+      "amount": "350.73",
+      "batch": "B42142",
+      "expiry": "12/2027",
+      "date": "2026-11-15"
+    },
+    {
+      "name": "Anaspas Tablet",
+      "qty": 2,
+      "unit_price": "83.24",
+      "amount": "166.48",
+      "batch": "B42143",
+      "expiry": "12/2027",
+      "date": "2026-11-15"
+    },
+    {
+      "name": "Atarax Syrup",
+      "qty": 3,
+      "unit_price": "99.23",
+      "amount": "297.69",
+      "batch": "B42141",
+      "expiry": "12/2027",
+      "date": "2026-11-15"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "duplicate",
+      "line_no": 4,
+      "expected_overcharge": "0.00"
+    }
+  ]
+}

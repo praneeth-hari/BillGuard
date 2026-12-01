@@ -1,0 +1,43 @@
+{
+  "bill_no": "BG-42-020",
+  "bill_date": "2026-11-21",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "phone_photo",
+  "scenario": "clean",
+  "gst_rate": "0.05",
+  "subtotal": "1138.50",
+  "tax_total": "56.93",
+  "discount_total": "0.00",
+  "bill_total": "1195.43",
+  "items": [
+    {
+      "name": "AB Phylline SR 200 Tablet",
+      "qty": 1,
+      "unit_price": "226.80",
+      "amount": "226.80",
+      "batch": "B42201",
+      "expiry": "12/2027",
+      "date": "2026-11-21"
+    },
+    {
+      "name": "Atormac CV10 Capsule",
+      "qty": 3,
+      "unit_price": "182.70",
+      "amount": "548.10",
+      "batch": "B42202",
+      "expiry": "12/2027",
+      "date": "2026-11-21"
+    },
+    {
+      "name": "Adilip 135 Tablet DR",
+      "qty": 2,
+      "unit_price": "181.80",
+      "amount": "363.60",
+      "batch": "B42203",
+      "expiry": "12/2027",
+      "date": "2026-11-21"
+    }
+  ],
+  "planted_errors": []
+}

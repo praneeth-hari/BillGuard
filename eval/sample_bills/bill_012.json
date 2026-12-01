@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-012",
+  "bill_date": "2026-11-13",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "poor_scan",
+  "scenario": "arithmetic_total",
+  "gst_rate": "0.05",
+  "subtotal": "637.00",
+  "tax_total": "31.85",
+  "discount_total": "0.00",
+  "bill_total": "693.85",
+  "items": [
+    {
+      "name": "Ambrodil Syrup",
+      "qty": 3,
+      "unit_price": "62.78",
+      "amount": "188.34",
+      "batch": "B42121",
+      "expiry": "12/2027",
+      "date": "2026-11-13"
+    },
+    {
+      "name": "Alkof Cofgel Tablet",
+      "qty": 3,
+      "unit_price": "25.20",
+      "amount": "75.60",
+      "batch": "B42122",
+      "expiry": "12/2027",
+      "date": "2026-11-13"
+    },
+    {
+      "name": "AB-Flo-N Tablet",
+      "qty": 2,
+      "unit_price": "186.53",
+      "amount": "373.06",
+      "batch": "B42123",
+      "expiry": "12/2027",
+      "date": "2026-11-13"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": null,
+      "expected_overcharge": "25.00"
+    }
+  ]
+}

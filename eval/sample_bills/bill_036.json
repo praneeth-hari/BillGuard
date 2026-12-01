@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-036",
+  "bill_date": "2026-11-09",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "poor_scan",
+  "scenario": "ceiling_price",
+  "gst_rate": "0.05",
+  "subtotal": "375.22",
+  "tax_total": "18.76",
+  "discount_total": "0.00",
+  "bill_total": "393.98",
+  "items": [
+    {
+      "name": "Amlong 10 Tablet",
+      "qty": 1,
+      "unit_price": "82.54",
+      "amount": "82.54",
+      "batch": "C42361",
+      "expiry": "12/2027",
+      "date": "2026-11-09"
+    },
+    {
+      "name": "Alex-L Cough Syrup Mango",
+      "qty": 2,
+      "unit_price": "116.10",
+      "amount": "232.20",
+      "batch": "B42362",
+      "expiry": "12/2027",
+      "date": "2026-11-09"
+    },
+    {
+      "name": "Advent 228.5mg Dry Syrup",
+      "qty": 1,
+      "unit_price": "60.48",
+      "amount": "60.48",
+      "batch": "B42363",
+      "expiry": "12/2027",
+      "date": "2026-11-09"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "ceiling_price",
+      "line_no": 1,
+      "expected_overcharge": "3.00"
+    }
+  ]
+}

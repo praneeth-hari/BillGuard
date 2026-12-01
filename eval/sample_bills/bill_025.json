@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-025",
+  "bill_date": "2026-11-26",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "clean",
+  "scenario": "arithmetic_line",
+  "gst_rate": "0.05",
+  "subtotal": "852.76",
+  "tax_total": "42.64",
+  "discount_total": "0.00",
+  "bill_total": "895.40",
+  "items": [
+    {
+      "name": "Amnurite 10 Tablet SR",
+      "qty": 2,
+      "unit_price": "126.81",
+      "amount": "273.62",
+      "batch": "B42251",
+      "expiry": "12/2027",
+      "date": "2026-11-26"
+    },
+    {
+      "name": "Advent Forte 457mg Syrup Tangy Orange",
+      "qty": 2,
+      "unit_price": "174.37",
+      "amount": "348.74",
+      "batch": "B42252",
+      "expiry": "12/2027",
+      "date": "2026-11-26"
+    },
+    {
+      "name": "Altraday Capsule SR",
+      "qty": 2,
+      "unit_price": "115.20",
+      "amount": "230.40",
+      "batch": "B42253",
+      "expiry": "12/2027",
+      "date": "2026-11-26"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": 1,
+      "expected_overcharge": "20.00"
+    }
+  ]
+}

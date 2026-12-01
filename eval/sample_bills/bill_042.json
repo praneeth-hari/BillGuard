@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-042",
+  "bill_date": "2026-11-15",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "poor_scan",
+  "scenario": "above_mrp",
+  "gst_rate": "0.05",
+  "subtotal": "615.80",
+  "tax_total": "30.79",
+  "discount_total": "0.00",
+  "bill_total": "646.59",
+  "items": [
+    {
+      "name": "Ambrodil-LX Syrup",
+      "qty": 2,
+      "unit_price": "105.85",
+      "amount": "211.70",
+      "batch": "B42421",
+      "expiry": "12/2027",
+      "date": "2026-11-15"
+    },
+    {
+      "name": "Alprax 0.25 Tablet",
+      "qty": 1,
+      "unit_price": "26.10",
+      "amount": "26.10",
+      "batch": "B42422",
+      "expiry": "12/2027",
+      "date": "2026-11-15"
+    },
+    {
+      "name": "Axcer 90mg Tablet",
+      "qty": 1,
+      "unit_price": "378.00",
+      "amount": "378.00",
+      "batch": "B42423",
+      "expiry": "12/2027",
+      "date": "2026-11-15"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "above_mrp",
+      "line_no": 1,
+      "expected_overcharge": "30.00"
+    }
+  ]
+}

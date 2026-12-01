@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-046",
+  "bill_date": "2026-11-19",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "clean",
+  "scenario": "arithmetic_total",
+  "gst_rate": "0.05",
+  "subtotal": "837.74",
+  "tax_total": "41.89",
+  "discount_total": "0.00",
+  "bill_total": "904.63",
+  "items": [
+    {
+      "name": "Amaryl MV 2mg Tablet SR",
+      "qty": 3,
+      "unit_price": "192.08",
+      "amount": "576.24",
+      "batch": "B42461",
+      "expiry": "12/2027",
+      "date": "2026-11-19"
+    },
+    {
+      "name": "Aldigesic-SP Tablet",
+      "qty": 2,
+      "unit_price": "108.00",
+      "amount": "216.00",
+      "batch": "B42462",
+      "expiry": "12/2027",
+      "date": "2026-11-19"
+    },
+    {
+      "name": "Aulin 100mg Tablet",
+      "qty": 1,
+      "unit_price": "45.50",
+      "amount": "45.50",
+      "batch": "B42463",
+      "expiry": "12/2027",
+      "date": "2026-11-19"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": null,
+      "expected_overcharge": "25.00"
+    }
+  ]
+}

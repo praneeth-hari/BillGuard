@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-035",
+  "bill_date": "2026-11-08",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "phone_photo",
+  "scenario": "ceiling_price",
+  "gst_rate": "0.05",
+  "subtotal": "571.15",
+  "tax_total": "28.56",
+  "discount_total": "0.00",
+  "bill_total": "599.71",
+  "items": [
+    {
+      "name": "Amlong 10 Tablet",
+      "qty": 1,
+      "unit_price": "82.54",
+      "amount": "82.54",
+      "batch": "C42351",
+      "expiry": "12/2027",
+      "date": "2026-11-08"
+    },
+    {
+      "name": "Aptimust Syrup",
+      "qty": 3,
+      "unit_price": "116.91",
+      "amount": "350.73",
+      "batch": "B42352",
+      "expiry": "12/2027",
+      "date": "2026-11-08"
+    },
+    {
+      "name": "Addnok 0.2mg Tablet",
+      "qty": 2,
+      "unit_price": "68.94",
+      "amount": "137.88",
+      "batch": "B42353",
+      "expiry": "12/2027",
+      "date": "2026-11-08"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "ceiling_price",
+      "line_no": 1,
+      "expected_overcharge": "3.00"
+    }
+  ]
+}

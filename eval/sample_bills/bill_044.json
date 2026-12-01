@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-044",
+  "bill_date": "2026-11-17",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "phone_photo",
+  "scenario": "arithmetic_line",
+  "gst_rate": "0.05",
+  "subtotal": "352.62",
+  "tax_total": "17.63",
+  "discount_total": "0.00",
+  "bill_total": "370.25",
+  "items": [
+    {
+      "name": "Asthakind Expectorant Sugar Free",
+      "qty": 1,
+      "unit_price": "57.80",
+      "amount": "77.80",
+      "batch": "B42441",
+      "expiry": "12/2027",
+      "date": "2026-11-17"
+    },
+    {
+      "name": "Alkacip Syrup",
+      "qty": 2,
+      "unit_price": "69.30",
+      "amount": "138.60",
+      "batch": "B42442",
+      "expiry": "12/2027",
+      "date": "2026-11-17"
+    },
+    {
+      "name": "Ampilox Capsule",
+      "qty": 1,
+      "unit_price": "136.22",
+      "amount": "136.22",
+      "batch": "B42443",
+      "expiry": "12/2027",
+      "date": "2026-11-17"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": 1,
+      "expected_overcharge": "20.00"
+    }
+  ]
+}

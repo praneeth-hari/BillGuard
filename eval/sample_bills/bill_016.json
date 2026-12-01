@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-016",
+  "bill_date": "2026-11-17",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "clean",
+  "scenario": "ceiling_price",
+  "gst_rate": "0.05",
+  "subtotal": "258.97",
+  "tax_total": "12.95",
+  "discount_total": "0.00",
+  "bill_total": "271.92",
+  "items": [
+    {
+      "name": "Azee 250 Tablet",
+      "qty": 1,
+      "unit_price": "69.28",
+      "amount": "69.28",
+      "batch": "C42161",
+      "expiry": "12/2027",
+      "date": "2026-11-17"
+    },
+    {
+      "name": "Alrgee 120mg Tablet",
+      "qty": 3,
+      "unit_price": "29.93",
+      "amount": "89.79",
+      "batch": "B42162",
+      "expiry": "12/2027",
+      "date": "2026-11-17"
+    },
+    {
+      "name": "Angicam-Beta Tablet",
+      "qty": 3,
+      "unit_price": "33.30",
+      "amount": "99.90",
+      "batch": "B42163",
+      "expiry": "12/2027",
+      "date": "2026-11-17"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "ceiling_price",
+      "line_no": 1,
+      "expected_overcharge": "3.00"
+    }
+  ]
+}

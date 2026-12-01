@@ -1,0 +1,58 @@
+{
+  "bill_no": "BG-42-049",
+  "bill_date": "2026-11-22",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "clean",
+  "scenario": "duplicate",
+  "gst_rate": "0.05",
+  "subtotal": "1410.15",
+  "tax_total": "70.51",
+  "discount_total": "0.00",
+  "bill_total": "1480.66",
+  "items": [
+    {
+      "name": "Atorfit CV 10 Capsule",
+      "qty": 2,
+      "unit_price": "267.30",
+      "amount": "534.60",
+      "batch": "B42491",
+      "expiry": "12/2027",
+      "date": "2026-11-22"
+    },
+    {
+      "name": "Avil 25 Tablet",
+      "qty": 2,
+      "unit_price": "9.86",
+      "amount": "19.72",
+      "batch": "B42492",
+      "expiry": "12/2027",
+      "date": "2026-11-22"
+    },
+    {
+      "name": "Amoxyclav 375 Tablet",
+      "qty": 1,
+      "unit_price": "321.23",
+      "amount": "321.23",
+      "batch": "B42493",
+      "expiry": "12/2027",
+      "date": "2026-11-22"
+    },
+    {
+      "name": "Atorfit CV 10 Capsule",
+      "qty": 2,
+      "unit_price": "267.30",
+      "amount": "534.60",
+      "batch": "B42491",
+      "expiry": "12/2027",
+      "date": "2026-11-22"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "duplicate",
+      "line_no": 4,
+      "expected_overcharge": "0.00"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-024",
+  "bill_date": "2026-11-25",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "poor_scan",
+  "scenario": "above_mrp",
+  "gst_rate": "0.05",
+  "subtotal": "673.70",
+  "tax_total": "33.69",
+  "discount_total": "0.00",
+  "bill_total": "707.39",
+  "items": [
+    {
+      "name": "Amlopres-AT Tablet",
+      "qty": 2,
+      "unit_price": "163.59",
+      "amount": "327.18",
+      "batch": "B42241",
+      "expiry": "12/2027",
+      "date": "2026-11-25"
+    },
+    {
+      "name": "Add Tears Lubricant Eye Drop",
+      "qty": 2,
+      "unit_price": "121.73",
+      "amount": "243.46",
+      "batch": "B42242",
+      "expiry": "12/2027",
+      "date": "2026-11-25"
+    },
+    {
+      "name": "Azithral 200 Liquid",
+      "qty": 2,
+      "unit_price": "51.53",
+      "amount": "103.06",
+      "batch": "B42243",
+      "expiry": "12/2027",
+      "date": "2026-11-25"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "above_mrp",
+      "line_no": 1,
+      "expected_overcharge": "30.00"
+    }
+  ]
+}

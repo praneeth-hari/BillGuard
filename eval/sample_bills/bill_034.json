@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-034",
+  "bill_date": "2026-11-07",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "clean",
+  "scenario": "ceiling_price",
+  "gst_rate": "0.05",
+  "subtotal": "581.25",
+  "tax_total": "29.06",
+  "discount_total": "0.00",
+  "bill_total": "610.31",
+  "items": [
+    {
+      "name": "Azoran Tablet",
+      "qty": 1,
+      "unit_price": "215.52",
+      "amount": "215.52",
+      "batch": "C42341",
+      "expiry": "12/2027",
+      "date": "2026-11-07"
+    },
+    {
+      "name": "Aceclo Plus Tablet",
+      "qty": 3,
+      "unit_price": "81.77",
+      "amount": "245.31",
+      "batch": "B42342",
+      "expiry": "12/2027",
+      "date": "2026-11-07"
+    },
+    {
+      "name": "Alprax 0.5mg Tablet",
+      "qty": 2,
+      "unit_price": "60.21",
+      "amount": "120.42",
+      "batch": "B42343",
+      "expiry": "12/2027",
+      "date": "2026-11-07"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "ceiling_price",
+      "line_no": 1,
+      "expected_overcharge": "3.00"
+    }
+  ]
+}

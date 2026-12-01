@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-029",
+  "bill_date": "2026-11-02",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "phone_photo",
+  "scenario": "arithmetic_total",
+  "gst_rate": "0.05",
+  "subtotal": "330.79",
+  "tax_total": "16.54",
+  "discount_total": "0.00",
+  "bill_total": "372.33",
+  "items": [
+    {
+      "name": "Andre I-Kul Eye Drop",
+      "qty": 1,
+      "unit_price": "66.15",
+      "amount": "66.15",
+      "batch": "B42291",
+      "expiry": "12/2027",
+      "date": "2026-11-02"
+    },
+    {
+      "name": "Amlovas-AT Tablet",
+      "qty": 2,
+      "unit_price": "95.40",
+      "amount": "190.80",
+      "batch": "B42292",
+      "expiry": "12/2027",
+      "date": "2026-11-02"
+    },
+    {
+      "name": "Altonil 3mg Tablet",
+      "qty": 1,
+      "unit_price": "73.84",
+      "amount": "73.84",
+      "batch": "B42293",
+      "expiry": "12/2027",
+      "date": "2026-11-02"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": null,
+      "expected_overcharge": "25.00"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "bill_no": "BG-42-015",
+  "bill_date": "2026-11-16",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "poor_scan",
+  "scenario": "duplicate",
+  "gst_rate": "0.05",
+  "subtotal": "1108.04",
+  "tax_total": "55.40",
+  "discount_total": "0.00",
+  "bill_total": "1163.44",
+  "items": [
+    {
+      "name": "Azee 100mg Dry Syrup Peppermint",
+      "qty": 1,
+      "unit_price": "41.29",
+      "amount": "41.29",
+      "batch": "B42151",
+      "expiry": "12/2027",
+      "date": "2026-11-16"
+    },
+    {
+      "name": "Augpen -DS Suspension",
+      "qty": 2,
+      "unit_price": "134.73",
+      "amount": "269.46",
+      "batch": "B42152",
+      "expiry": "12/2027",
+      "date": "2026-11-16"
+    },
+    {
+      "name": "Axcer 90mg Tablet",
+      "qty": 2,
+      "unit_price": "378.00",
+      "amount": "756.00",
+      "batch": "B42153",
+      "expiry": "12/2027",
+      "date": "2026-11-16"
+    },
+    {
+      "name": "Azee 100mg Dry Syrup Peppermint",
+      "qty": 1,
+      "unit_price": "41.29",
+      "amount": "41.29",
+      "batch": "B42151",
+      "expiry": "12/2027",
+      "date": "2026-11-16"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "duplicate",
+      "line_no": 4,
+      "expected_overcharge": "0.00"
+    }
+  ]
+}

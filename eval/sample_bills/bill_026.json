@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-026",
+  "bill_date": "2026-11-27",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "phone_photo",
+  "scenario": "arithmetic_line",
+  "gst_rate": "0.05",
+  "subtotal": "521.04",
+  "tax_total": "26.05",
+  "discount_total": "0.00",
+  "bill_total": "547.09",
+  "items": [
+    {
+      "name": "Alkof Cofgel Tablet",
+      "qty": 3,
+      "unit_price": "25.20",
+      "amount": "95.60",
+      "batch": "B42261",
+      "expiry": "12/2027",
+      "date": "2026-11-27"
+    },
+    {
+      "name": "Ampilox Capsule",
+      "qty": 2,
+      "unit_price": "136.22",
+      "amount": "272.44",
+      "batch": "B42262",
+      "expiry": "12/2027",
+      "date": "2026-11-27"
+    },
+    {
+      "name": "Alkof Syrup",
+      "qty": 2,
+      "unit_price": "76.50",
+      "amount": "153.00",
+      "batch": "B42263",
+      "expiry": "12/2027",
+      "date": "2026-11-27"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": 1,
+      "expected_overcharge": "20.00"
+    }
+  ]
+}

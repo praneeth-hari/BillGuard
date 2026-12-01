@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-030",
+  "bill_date": "2026-11-03",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "poor_scan",
+  "scenario": "arithmetic_total",
+  "gst_rate": "0.05",
+  "subtotal": "1061.48",
+  "tax_total": "53.07",
+  "discount_total": "0.00",
+  "bill_total": "1139.55",
+  "items": [
+    {
+      "name": "Altonil 3mg Tablet",
+      "qty": 2,
+      "unit_price": "73.84",
+      "amount": "147.68",
+      "batch": "B42301",
+      "expiry": "12/2027",
+      "date": "2026-11-03"
+    },
+    {
+      "name": "AB Phylline N Tablet",
+      "qty": 2,
+      "unit_price": "188.10",
+      "amount": "376.20",
+      "batch": "B42302",
+      "expiry": "12/2027",
+      "date": "2026-11-03"
+    },
+    {
+      "name": "Alfusin Tablet PR",
+      "qty": 2,
+      "unit_price": "268.80",
+      "amount": "537.60",
+      "batch": "B42303",
+      "expiry": "12/2027",
+      "date": "2026-11-03"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": null,
+      "expected_overcharge": "25.00"
+    }
+  ]
+}

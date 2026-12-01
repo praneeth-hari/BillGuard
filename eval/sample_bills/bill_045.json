@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-045",
+  "bill_date": "2026-11-18",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "poor_scan",
+  "scenario": "arithmetic_line",
+  "gst_rate": "0.05",
+  "subtotal": "309.07",
+  "tax_total": "15.45",
+  "discount_total": "0.00",
+  "bill_total": "324.52",
+  "items": [
+    {
+      "name": "Alkof DX Syrup",
+      "qty": 1,
+      "unit_price": "99.00",
+      "amount": "119.00",
+      "batch": "B42451",
+      "expiry": "12/2027",
+      "date": "2026-11-18"
+    },
+    {
+      "name": "Abevia-N Tablet",
+      "qty": 1,
+      "unit_price": "150.75",
+      "amount": "150.75",
+      "batch": "B42452",
+      "expiry": "12/2027",
+      "date": "2026-11-18"
+    },
+    {
+      "name": "Alerid Syrup",
+      "qty": 2,
+      "unit_price": "19.66",
+      "amount": "39.32",
+      "batch": "B42453",
+      "expiry": "12/2027",
+      "date": "2026-11-18"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": 1,
+      "expected_overcharge": "20.00"
+    }
+  ]
+}

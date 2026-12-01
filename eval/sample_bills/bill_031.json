@@ -1,0 +1,58 @@
+{
+  "bill_no": "BG-42-031",
+  "bill_date": "2026-11-04",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "clean",
+  "scenario": "duplicate",
+  "gst_rate": "0.05",
+  "subtotal": "669.60",
+  "tax_total": "33.48",
+  "discount_total": "0.00",
+  "bill_total": "703.08",
+  "items": [
+    {
+      "name": "Actapro Tablet",
+      "qty": 1,
+      "unit_price": "108.00",
+      "amount": "108.00",
+      "batch": "B42311",
+      "expiry": "12/2027",
+      "date": "2026-11-04"
+    },
+    {
+      "name": "Ascoril LS Syrup",
+      "qty": 3,
+      "unit_price": "106.20",
+      "amount": "318.60",
+      "batch": "B42312",
+      "expiry": "12/2027",
+      "date": "2026-11-04"
+    },
+    {
+      "name": "Aciloc 300 Tablet",
+      "qty": 3,
+      "unit_price": "45.00",
+      "amount": "135.00",
+      "batch": "B42313",
+      "expiry": "12/2027",
+      "date": "2026-11-04"
+    },
+    {
+      "name": "Actapro Tablet",
+      "qty": 1,
+      "unit_price": "108.00",
+      "amount": "108.00",
+      "batch": "B42311",
+      "expiry": "12/2027",
+      "date": "2026-11-04"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "duplicate",
+      "line_no": 4,
+      "expected_overcharge": "0.00"
+    }
+  ]
+}

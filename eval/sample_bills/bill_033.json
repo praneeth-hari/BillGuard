@@ -1,0 +1,58 @@
+{
+  "bill_no": "BG-42-033",
+  "bill_date": "2026-11-06",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "poor_scan",
+  "scenario": "duplicate",
+  "gst_rate": "0.05",
+  "subtotal": "627.45",
+  "tax_total": "31.37",
+  "discount_total": "0.00",
+  "bill_total": "658.82",
+  "items": [
+    {
+      "name": "Azithral 100 Liquid",
+      "qty": 2,
+      "unit_price": "41.67",
+      "amount": "83.34",
+      "batch": "B42331",
+      "expiry": "12/2027",
+      "date": "2026-11-06"
+    },
+    {
+      "name": "Acogut Tablet",
+      "qty": 1,
+      "unit_price": "215.46",
+      "amount": "215.46",
+      "batch": "B42332",
+      "expiry": "12/2027",
+      "date": "2026-11-06"
+    },
+    {
+      "name": "Ambrodil-LX Syrup",
+      "qty": 3,
+      "unit_price": "81.77",
+      "amount": "245.31",
+      "batch": "B42333",
+      "expiry": "12/2027",
+      "date": "2026-11-06"
+    },
+    {
+      "name": "Azithral 100 Liquid",
+      "qty": 2,
+      "unit_price": "41.67",
+      "amount": "83.34",
+      "batch": "B42331",
+      "expiry": "12/2027",
+      "date": "2026-11-06"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "duplicate",
+      "line_no": 4,
+      "expected_overcharge": "0.00"
+    }
+  ]
+}

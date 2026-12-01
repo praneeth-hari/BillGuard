@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-017",
+  "bill_date": "2026-11-18",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "phone_photo",
+  "scenario": "ceiling_price",
+  "gst_rate": "0.05",
+  "subtotal": "359.58",
+  "tax_total": "17.98",
+  "discount_total": "0.00",
+  "bill_total": "377.56",
+  "items": [
+    {
+      "name": "Azicip 500 Tablet",
+      "qty": 1,
+      "unit_price": "69.87",
+      "amount": "69.87",
+      "batch": "C42171",
+      "expiry": "12/2027",
+      "date": "2026-11-18"
+    },
+    {
+      "name": "Alzil-M 5 Tablet",
+      "qty": 1,
+      "unit_price": "172.80",
+      "amount": "172.80",
+      "batch": "B42172",
+      "expiry": "12/2027",
+      "date": "2026-11-18"
+    },
+    {
+      "name": "Aptimust Syrup",
+      "qty": 1,
+      "unit_price": "116.91",
+      "amount": "116.91",
+      "batch": "B42173",
+      "expiry": "12/2027",
+      "date": "2026-11-18"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "ceiling_price",
+      "line_no": 1,
+      "expected_overcharge": "3.00"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-009",
+  "bill_date": "2026-11-10",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "poor_scan",
+  "scenario": "arithmetic_line",
+  "gst_rate": "0.05",
+  "subtotal": "327.50",
+  "tax_total": "16.38",
+  "discount_total": "0.00",
+  "bill_total": "343.88",
+  "items": [
+    {
+      "name": "Azee 100mg Dry Syrup Peppermint",
+      "qty": 1,
+      "unit_price": "41.29",
+      "amount": "61.29",
+      "batch": "B42091",
+      "expiry": "12/2027",
+      "date": "2026-11-10"
+    },
+    {
+      "name": "Atropine Sulphate Injection",
+      "qty": 3,
+      "unit_price": "10.13",
+      "amount": "30.39",
+      "batch": "B42092",
+      "expiry": "12/2027",
+      "date": "2026-11-10"
+    },
+    {
+      "name": "Alerfix Total Tablet SR",
+      "qty": 1,
+      "unit_price": "235.82",
+      "amount": "235.82",
+      "batch": "B42093",
+      "expiry": "12/2027",
+      "date": "2026-11-10"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": 1,
+      "expected_overcharge": "20.00"
+    }
+  ]
+}

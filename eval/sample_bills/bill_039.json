@@ -1,0 +1,43 @@
+{
+  "bill_no": "BG-42-039",
+  "bill_date": "2026-11-12",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "poor_scan",
+  "scenario": "clean",
+  "gst_rate": "0.05",
+  "subtotal": "1111.05",
+  "tax_total": "55.55",
+  "discount_total": "0.00",
+  "bill_total": "1166.60",
+  "items": [
+    {
+      "name": "Ace Proxyvon Tablet",
+      "qty": 1,
+      "unit_price": "65.25",
+      "amount": "65.25",
+      "batch": "B42391",
+      "expiry": "12/2027",
+      "date": "2026-11-12"
+    },
+    {
+      "name": "AB Phylline SR 200 Tablet",
+      "qty": 3,
+      "unit_price": "226.80",
+      "amount": "680.40",
+      "batch": "B42392",
+      "expiry": "12/2027",
+      "date": "2026-11-12"
+    },
+    {
+      "name": "Atormac CV10 Capsule",
+      "qty": 2,
+      "unit_price": "182.70",
+      "amount": "365.40",
+      "batch": "B42393",
+      "expiry": "12/2027",
+      "date": "2026-11-12"
+    }
+  ],
+  "planted_errors": []
+}

@@ -1,0 +1,58 @@
+{
+  "bill_no": "BG-42-050",
+  "bill_date": "2026-11-23",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "phone_photo",
+  "scenario": "duplicate",
+  "gst_rate": "0.05",
+  "subtotal": "937.80",
+  "tax_total": "46.89",
+  "discount_total": "0.00",
+  "bill_total": "984.69",
+  "items": [
+    {
+      "name": "Ascoril D Plus Syrup Sugar Free",
+      "qty": 3,
+      "unit_price": "116.10",
+      "amount": "348.30",
+      "batch": "B42501",
+      "expiry": "12/2027",
+      "date": "2026-11-23"
+    },
+    {
+      "name": "Ambrolite D Syrup",
+      "qty": 1,
+      "unit_price": "106.20",
+      "amount": "106.20",
+      "batch": "B42502",
+      "expiry": "12/2027",
+      "date": "2026-11-23"
+    },
+    {
+      "name": "Aciloc 300 Tablet",
+      "qty": 3,
+      "unit_price": "45.00",
+      "amount": "135.00",
+      "batch": "B42503",
+      "expiry": "12/2027",
+      "date": "2026-11-23"
+    },
+    {
+      "name": "Ascoril D Plus Syrup Sugar Free",
+      "qty": 3,
+      "unit_price": "116.10",
+      "amount": "348.30",
+      "batch": "B42501",
+      "expiry": "12/2027",
+      "date": "2026-11-23"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "duplicate",
+      "line_no": 4,
+      "expected_overcharge": "0.00"
+    }
+  ]
+}

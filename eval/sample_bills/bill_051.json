@@ -1,0 +1,58 @@
+{
+  "bill_no": "BG-42-051",
+  "bill_date": "2026-11-24",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "poor_scan",
+  "scenario": "duplicate",
+  "gst_rate": "0.05",
+  "subtotal": "726.75",
+  "tax_total": "36.34",
+  "discount_total": "0.00",
+  "bill_total": "763.09",
+  "items": [
+    {
+      "name": "Acnesol Gel",
+      "qty": 2,
+      "unit_price": "78.30",
+      "amount": "156.60",
+      "batch": "B42511",
+      "expiry": "12/2027",
+      "date": "2026-11-24"
+    },
+    {
+      "name": "Atorfit CV 10 Capsule",
+      "qty": 1,
+      "unit_price": "267.30",
+      "amount": "267.30",
+      "batch": "B42512",
+      "expiry": "12/2027",
+      "date": "2026-11-24"
+    },
+    {
+      "name": "Angiplat 2.5 Capsule TR",
+      "qty": 1,
+      "unit_price": "146.25",
+      "amount": "146.25",
+      "batch": "B42513",
+      "expiry": "12/2027",
+      "date": "2026-11-24"
+    },
+    {
+      "name": "Acnesol Gel",
+      "qty": 2,
+      "unit_price": "78.30",
+      "amount": "156.60",
+      "batch": "B42511",
+      "expiry": "12/2027",
+      "date": "2026-11-24"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "duplicate",
+      "line_no": 4,
+      "expected_overcharge": "0.00"
+    }
+  ]
+}

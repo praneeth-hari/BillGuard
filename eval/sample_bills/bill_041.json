@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-041",
+  "bill_date": "2026-11-14",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "phone_photo",
+  "scenario": "above_mrp",
+  "gst_rate": "0.05",
+  "subtotal": "559.19",
+  "tax_total": "27.96",
+  "discount_total": "0.00",
+  "bill_total": "587.15",
+  "items": [
+    {
+      "name": "Augmentin Duo Oral Suspension",
+      "qty": 1,
+      "unit_price": "82.20",
+      "amount": "82.20",
+      "batch": "B42411",
+      "expiry": "12/2027",
+      "date": "2026-11-14"
+    },
+    {
+      "name": "Altonil 3mg Tablet",
+      "qty": 2,
+      "unit_price": "73.84",
+      "amount": "147.68",
+      "batch": "B42412",
+      "expiry": "12/2027",
+      "date": "2026-11-14"
+    },
+    {
+      "name": "Amlopres TL Tablet",
+      "qty": 3,
+      "unit_price": "109.77",
+      "amount": "329.31",
+      "batch": "B42413",
+      "expiry": "12/2027",
+      "date": "2026-11-14"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "above_mrp",
+      "line_no": 1,
+      "expected_overcharge": "15.00"
+    }
+  ]
+}

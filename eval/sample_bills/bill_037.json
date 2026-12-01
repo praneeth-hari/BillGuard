@@ -1,0 +1,43 @@
+{
+  "bill_no": "BG-42-037",
+  "bill_date": "2026-11-10",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "clean",
+  "scenario": "clean",
+  "gst_rate": "0.05",
+  "subtotal": "275.25",
+  "tax_total": "13.76",
+  "discount_total": "0.00",
+  "bill_total": "289.01",
+  "items": [
+    {
+      "name": "Alkof Syrup",
+      "qty": 2,
+      "unit_price": "76.50",
+      "amount": "153.00",
+      "batch": "B42371",
+      "expiry": "12/2027",
+      "date": "2026-11-10"
+    },
+    {
+      "name": "Avil 50mg Tablet",
+      "qty": 3,
+      "unit_price": "10.90",
+      "amount": "32.70",
+      "batch": "B42372",
+      "expiry": "12/2027",
+      "date": "2026-11-10"
+    },
+    {
+      "name": "Acemiz Plus Tablet",
+      "qty": 1,
+      "unit_price": "89.55",
+      "amount": "89.55",
+      "batch": "B42373",
+      "expiry": "12/2027",
+      "date": "2026-11-10"
+    }
+  ],
+  "planted_errors": []
+}

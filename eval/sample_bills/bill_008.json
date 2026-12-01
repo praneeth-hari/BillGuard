@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-008",
+  "bill_date": "2026-11-09",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "phone_photo",
+  "scenario": "arithmetic_line",
+  "gst_rate": "0.05",
+  "subtotal": "364.23",
+  "tax_total": "18.21",
+  "discount_total": "0.00",
+  "bill_total": "382.44",
+  "items": [
+    {
+      "name": "Amox 500mg Capsule",
+      "qty": 1,
+      "unit_price": "54.43",
+      "amount": "74.43",
+      "batch": "B42081",
+      "expiry": "12/2027",
+      "date": "2026-11-09"
+    },
+    {
+      "name": "Alkof Cofgel Tablet",
+      "qty": 1,
+      "unit_price": "25.20",
+      "amount": "25.20",
+      "batch": "B42082",
+      "expiry": "12/2027",
+      "date": "2026-11-09"
+    },
+    {
+      "name": "Ascoril D Junior Cough Syrup",
+      "qty": 3,
+      "unit_price": "88.20",
+      "amount": "264.60",
+      "batch": "B42083",
+      "expiry": "12/2027",
+      "date": "2026-11-09"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": 1,
+      "expected_overcharge": "20.00"
+    }
+  ]
+}

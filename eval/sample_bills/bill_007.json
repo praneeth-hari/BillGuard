@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-007",
+  "bill_date": "2026-11-08",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "clean",
+  "scenario": "arithmetic_line",
+  "gst_rate": "0.05",
+  "subtotal": "1159.98",
+  "tax_total": "58.00",
+  "discount_total": "0.00",
+  "bill_total": "1217.98",
+  "items": [
+    {
+      "name": "Alerfix Total Tablet SR",
+      "qty": 2,
+      "unit_price": "235.82",
+      "amount": "491.64",
+      "batch": "B42071",
+      "expiry": "12/2027",
+      "date": "2026-11-08"
+    },
+    {
+      "name": "Aztolet 10 Tablet",
+      "qty": 2,
+      "unit_price": "153.00",
+      "amount": "306.00",
+      "batch": "B42072",
+      "expiry": "12/2027",
+      "date": "2026-11-08"
+    },
+    {
+      "name": "Anovate Cream",
+      "qty": 3,
+      "unit_price": "120.78",
+      "amount": "362.34",
+      "batch": "B42073",
+      "expiry": "12/2027",
+      "date": "2026-11-08"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": 1,
+      "expected_overcharge": "20.00"
+    }
+  ]
+}

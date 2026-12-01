@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-011",
+  "bill_date": "2026-11-12",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "phone_photo",
+  "scenario": "arithmetic_total",
+  "gst_rate": "0.05",
+  "subtotal": "926.83",
+  "tax_total": "46.34",
+  "discount_total": "0.00",
+  "bill_total": "998.17",
+  "items": [
+    {
+      "name": "Actibile 300 Tablet",
+      "qty": 1,
+      "unit_price": "358.47",
+      "amount": "358.47",
+      "batch": "B42111",
+      "expiry": "12/2027",
+      "date": "2026-11-12"
+    },
+    {
+      "name": "Atormac CV10 Capsule",
+      "qty": 3,
+      "unit_price": "182.70",
+      "amount": "548.10",
+      "batch": "B42112",
+      "expiry": "12/2027",
+      "date": "2026-11-12"
+    },
+    {
+      "name": "Atropine Sulphate Injection",
+      "qty": 2,
+      "unit_price": "10.13",
+      "amount": "20.26",
+      "batch": "B42113",
+      "expiry": "12/2027",
+      "date": "2026-11-12"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": null,
+      "expected_overcharge": "25.00"
+    }
+  ]
+}

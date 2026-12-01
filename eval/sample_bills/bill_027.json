@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-027",
+  "bill_date": "2026-11-28",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "poor_scan",
+  "scenario": "arithmetic_line",
+  "gst_rate": "0.05",
+  "subtotal": "920.30",
+  "tax_total": "46.02",
+  "discount_total": "0.00",
+  "bill_total": "966.32",
+  "items": [
+    {
+      "name": "Atchol-F Tablet",
+      "qty": 2,
+      "unit_price": "88.20",
+      "amount": "196.40",
+      "batch": "B42271",
+      "expiry": "12/2027",
+      "date": "2026-11-28"
+    },
+    {
+      "name": "Augmentin 375 Tablet",
+      "qty": 2,
+      "unit_price": "206.10",
+      "amount": "412.20",
+      "batch": "B42272",
+      "expiry": "12/2027",
+      "date": "2026-11-28"
+    },
+    {
+      "name": "Acemiz-S Tablet",
+      "qty": 3,
+      "unit_price": "103.90",
+      "amount": "311.70",
+      "batch": "B42273",
+      "expiry": "12/2027",
+      "date": "2026-11-28"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": 1,
+      "expected_overcharge": "20.00"
+    }
+  ]
+}

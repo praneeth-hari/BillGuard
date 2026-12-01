@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-022",
+  "bill_date": "2026-11-23",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "clean",
+  "scenario": "above_mrp",
+  "gst_rate": "0.05",
+  "subtotal": "854.00",
+  "tax_total": "42.70",
+  "discount_total": "0.00",
+  "bill_total": "896.70",
+  "items": [
+    {
+      "name": "Aztor Asp 75 Capsule",
+      "qty": 3,
+      "unit_price": "53.50",
+      "amount": "160.50",
+      "batch": "B42221",
+      "expiry": "12/2027",
+      "date": "2026-11-23"
+    },
+    {
+      "name": "Ascoril Plus Expectorant",
+      "qty": 2,
+      "unit_price": "163.80",
+      "amount": "327.60",
+      "batch": "B42222",
+      "expiry": "12/2027",
+      "date": "2026-11-23"
+    },
+    {
+      "name": "Augmentin ES Oral Suspension",
+      "qty": 2,
+      "unit_price": "182.95",
+      "amount": "365.90",
+      "batch": "B42223",
+      "expiry": "12/2027",
+      "date": "2026-11-23"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "above_mrp",
+      "line_no": 1,
+      "expected_overcharge": "45.00"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-043",
+  "bill_date": "2026-11-16",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "clean",
+  "scenario": "arithmetic_line",
+  "gst_rate": "0.05",
+  "subtotal": "366.43",
+  "tax_total": "18.32",
+  "discount_total": "0.00",
+  "bill_total": "384.75",
+  "items": [
+    {
+      "name": "Advent 625 Tablet",
+      "qty": 1,
+      "unit_price": "201.10",
+      "amount": "221.10",
+      "batch": "B42431",
+      "expiry": "12/2027",
+      "date": "2026-11-16"
+    },
+    {
+      "name": "Avomine Tablet",
+      "qty": 1,
+      "unit_price": "50.38",
+      "amount": "50.38",
+      "batch": "B42432",
+      "expiry": "12/2027",
+      "date": "2026-11-16"
+    },
+    {
+      "name": "Acamprol Tablet",
+      "qty": 1,
+      "unit_price": "94.95",
+      "amount": "94.95",
+      "batch": "B42433",
+      "expiry": "12/2027",
+      "date": "2026-11-16"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": 1,
+      "expected_overcharge": "20.00"
+    }
+  ]
+}

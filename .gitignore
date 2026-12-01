@@ -41,10 +41,16 @@ backend/data/raw/*
 *.sqlite3
 *.db
 
-# Generated eval bills (keep first 5 as committed examples)
+# Generated eval bills: commit the 54-bill CI set (bill_001-bill_054); the full set
+# (bill_055-bill_108) is regenerated locally with `python -m eval.generator --set full`
 eval/sample_bills/*
-!eval/sample_bills/bill_001.*
-!eval/sample_bills/bill_002.*
-!eval/sample_bills/bill_003.*
-!eval/sample_bills/bill_004.*
-!eval/sample_bills/bill_005.*
+!eval/sample_bills/bill_00*.*
+!eval/sample_bills/bill_01*.*
+!eval/sample_bills/bill_02*.*
+!eval/sample_bills/bill_03*.*
+!eval/sample_bills/bill_04*.*
+!eval/sample_bills/bill_050.*
+!eval/sample_bills/bill_051.*
+!eval/sample_bills/bill_052.*
+!eval/sample_bills/bill_053.*
+!eval/sample_bills/bill_054.*

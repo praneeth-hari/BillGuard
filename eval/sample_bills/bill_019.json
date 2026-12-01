@@ -1,0 +1,43 @@
+{
+  "bill_no": "BG-42-019",
+  "bill_date": "2026-11-20",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "clean",
+  "scenario": "clean",
+  "gst_rate": "0.05",
+  "subtotal": "755.38",
+  "tax_total": "37.77",
+  "discount_total": "0.00",
+  "bill_total": "793.15",
+  "items": [
+    {
+      "name": "Amrox-LS Syrup",
+      "qty": 2,
+      "unit_price": "67.50",
+      "amount": "135.00",
+      "batch": "B42191",
+      "expiry": "12/2027",
+      "date": "2026-11-20"
+    },
+    {
+      "name": "Augmentin 625 Duo Tablet",
+      "qty": 3,
+      "unit_price": "201.08",
+      "amount": "603.24",
+      "batch": "B42192",
+      "expiry": "12/2027",
+      "date": "2026-11-20"
+    },
+    {
+      "name": "Asthalin Syrup",
+      "qty": 1,
+      "unit_price": "17.14",
+      "amount": "17.14",
+      "batch": "B42193",
+      "expiry": "12/2027",
+      "date": "2026-11-20"
+    }
+  ],
+  "planted_errors": []
+}

@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-040",
+  "bill_date": "2026-11-13",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "clean",
+  "scenario": "above_mrp",
+  "gst_rate": "0.05",
+  "subtotal": "1152.28",
+  "tax_total": "57.61",
+  "discount_total": "0.00",
+  "bill_total": "1209.89",
+  "items": [
+    {
+      "name": "AB Phylline SR 200 Tablet",
+      "qty": 3,
+      "unit_price": "267.00",
+      "amount": "801.00",
+      "batch": "B42401",
+      "expiry": "12/2027",
+      "date": "2026-11-13"
+    },
+    {
+      "name": "Addnok 0.2mg Tablet",
+      "qty": 3,
+      "unit_price": "68.94",
+      "amount": "206.82",
+      "batch": "B42402",
+      "expiry": "12/2027",
+      "date": "2026-11-13"
+    },
+    {
+      "name": "Almox 500 Capsule",
+      "qty": 2,
+      "unit_price": "72.23",
+      "amount": "144.46",
+      "batch": "B42403",
+      "expiry": "12/2027",
+      "date": "2026-11-13"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "above_mrp",
+      "line_no": 1,
+      "expected_overcharge": "45.00"
+    }
+  ]
+}

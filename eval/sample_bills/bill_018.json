@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-018",
+  "bill_date": "2026-11-19",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "poor_scan",
+  "scenario": "ceiling_price",
+  "gst_rate": "0.05",
+  "subtotal": "862.03",
+  "tax_total": "43.10",
+  "discount_total": "0.00",
+  "bill_total": "905.13",
+  "items": [
+    {
+      "name": "Aztor 10 Tablet",
+      "qty": 1,
+      "unit_price": "89.15",
+      "amount": "89.15",
+      "batch": "C42181",
+      "expiry": "12/2027",
+      "date": "2026-11-19"
+    },
+    {
+      "name": "Ace-Proxyvon CR Tablet",
+      "qty": 1,
+      "unit_price": "128.93",
+      "amount": "128.93",
+      "batch": "B42182",
+      "expiry": "12/2027",
+      "date": "2026-11-19"
+    },
+    {
+      "name": "AB-Flo SR Tablet",
+      "qty": 3,
+      "unit_price": "214.65",
+      "amount": "643.95",
+      "batch": "B42183",
+      "expiry": "12/2027",
+      "date": "2026-11-19"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "ceiling_price",
+      "line_no": 1,
+      "expected_overcharge": "3.00"
+    }
+  ]
+}

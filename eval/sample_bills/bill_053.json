@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-053",
+  "bill_date": "2026-11-26",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "phone_photo",
+  "scenario": "ceiling_price",
+  "gst_rate": "0.05",
+  "subtotal": "548.29",
+  "tax_total": "27.41",
+  "discount_total": "0.00",
+  "bill_total": "575.70",
+  "items": [
+    {
+      "name": "Acivir 400 DT Tablet",
+      "qty": 1,
+      "unit_price": "67.42",
+      "amount": "67.42",
+      "batch": "C42531",
+      "expiry": "12/2027",
+      "date": "2026-11-26"
+    },
+    {
+      "name": "Amaryl M Forte 2mg Tablet PR",
+      "qty": 1,
+      "unit_price": "248.67",
+      "amount": "248.67",
+      "batch": "B42532",
+      "expiry": "12/2027",
+      "date": "2026-11-26"
+    },
+    {
+      "name": "Alex-L Cough Syrup Mango",
+      "qty": 2,
+      "unit_price": "116.10",
+      "amount": "232.20",
+      "batch": "B42533",
+      "expiry": "12/2027",
+      "date": "2026-11-26"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "ceiling_price",
+      "line_no": 1,
+      "expected_overcharge": "3.00"
+    }
+  ]
+}

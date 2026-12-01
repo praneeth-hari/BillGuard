@@ -15,60 +15,37 @@ Patients in India rarely know whether a pharmacy or hospital bill is fair. Offic
 ### System architecture
 
 ```mermaid
-flowchart LR
-    subgraph USER["User"]
-        B["Browser<br/>React PWA (planned)"]
-    end
-
-    subgraph EDGE["Edge"]
-        C["Caddy<br/>reverse proxy + TLS (planned)"]
-    end
-
-    subgraph APP["Application"]
-        API["FastAPI API<br/>POST /bills<br/>GET /bills/{id}"]
-    end
+flowchart TB
+    B["Browser<br/>React PWA (planned)"]
+    C["Caddy<br/>HTTPS reverse proxy (planned)"]
+    API["FastAPI API<br/>POST /bills · GET /bills/{id}"]
+    R[["Redis queue"]]
+    W["Celery worker<br/>OCR → extract → match → rules"]
+    BT["Celery beat<br/>cleanup every 15 min"]
+    AI["LLM guard → Ollama<br/>qwen2.5:3b-instruct (optional)"]
+    REF["Reference data<br/>NPPA · Jan Aushadhi · medicine dataset"]
 
     subgraph STORE["Storage"]
-        PG[("PostgreSQL<br/>bills, line items, flags,<br/>reference data")]
+        direction LR
+        PG[("PostgreSQL<br/>bills, flags, reference prices")]
         FS[("File store<br/>uploads, deleted after 24 h")]
     end
 
-    subgraph JOBS["Async jobs"]
-        R[["Redis queue"]]
-        W["Celery worker<br/>audit pipeline"]
-        BT["Celery beat<br/>scheduled cleanup"]
-    end
-
-    subgraph AI["AI (optional)"]
-        LG["LLM guard"]
-        O["Ollama<br/>qwen2.5:3b-instruct"]
-    end
-
-    subgraph REF["Reference data"]
-        D1["NPPA ceiling prices"]
-        D2["Jan Aushadhi list"]
-        D3["Indian medicine dataset"]
-        ING["Ingestion CLI"]
-    end
-
     B --> C --> API
-    API --> PG
-    API --> FS
+    API -- "save bill + file" --> STORE
     API -- "enqueue job" --> R --> W
-    W --> FS
-    W --> PG
-    W -. "messy lines only" .-> LG -.-> O
-    BT -- "delete expired" --> FS
-    BT -- "delete expired" --> PG
-    D1 & D2 & D3 --> ING --> PG
+    W -- "read file, save results" --> STORE
+    W -. "messy lines only" .-> AI
+    BT -- "delete expired" --> STORE
+    REF -- "ingestion CLI" --> STORE
 
-    classDef user fill:#E8F0FD,stroke:#1F5FD1,color:#0F1E3D
+    classDef core fill:#E8F0FD,stroke:#1F5FD1,color:#0F1E3D
     classDef store fill:#EAF7EE,stroke:#2E8B57,color:#0F1E3D
     classDef ai fill:#FFF4E0,stroke:#D98E04,color:#0F1E3D
     classDef planned fill:#F1F1F1,stroke:#9A9A9A,color:#555555,stroke-dasharray:4 3
-    class API,W,BT user
-    class PG,FS,R,ING,D1,D2,D3 store
-    class LG,O ai
+    class API,W,BT,R core
+    class PG,FS,REF store
+    class AI ai
     class B,C planned
 ```
 

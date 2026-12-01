@@ -1,0 +1,7 @@
+"""Threshold and tolerance constants for the BillGuard rules engine."""
+
+from decimal import Decimal
+
+OCR_CONFIDENCE_THRESHOLD: float = 0.80
+DRUG_MATCH_THRESHOLD: float = 0.85
+ARITHMETIC_TOLERANCE: Decimal = Decimal(1)

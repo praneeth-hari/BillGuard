@@ -1,0 +1,84 @@
+"""Immutable data models for the BillGuard rules engine."""
+
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Any, Literal
+
+Severity = Literal["overcharge", "review", "info", "couldnt_verify"]
+
+
+@dataclass(frozen=True)
+class DrugMatch:
+    """Matched reference drug metadata and similarity score."""
+
+    drug_id: str
+    composition: str
+    strength: str
+    form: str
+    match_score: float
+
+
+@dataclass(frozen=True)
+class LineItem:
+    """Single extracted bill line item."""
+
+    line_no: int
+    raw_text: str
+    name: str
+    qty: Decimal
+    unit_price: Decimal
+    amount: Decimal
+    mrp: Decimal | None
+    batch: str | None
+    item_date: date | None
+    ocr_confidence: float
+    match: DrugMatch | None
+
+
+@dataclass(frozen=True)
+class CeilingPrice:
+    """NPPA ceiling price for a scheduled formulation (per unit, excluding GST)."""
+
+    formulation: str
+    strength: str
+    form: str
+    unit: str
+    ceiling_price: Decimal
+    order_no: str
+    effective_date: date
+    source_version: str
+
+
+@dataclass(frozen=True)
+class GenericOption:
+    """Jan Aushadhi generic equivalent pricing."""
+
+    drug_code: str
+    generic_name: str
+    strength: str
+    unit_price: Decimal
+    source_version: str
+
+
+@dataclass(frozen=True)
+class BillContext:
+    """Bill-level context passed into the rules engine."""
+
+    bill_total: Decimal | None
+    gst_rate: Decimal
+    items: list[LineItem]
+    tax_total: Decimal | None = None
+    discount_total: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class Flag:
+    """Audit finding produced by a rules check."""
+
+    check: str
+    severity: Severity
+    line_no: int | None
+    amount: Decimal | None
+    evidence: dict[str, Any]
+    message: str

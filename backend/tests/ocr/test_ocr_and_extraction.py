@@ -104,3 +104,21 @@ def test_extract_fixes_numeric_ocr_confusions_and_recovers_missing_amount() -> N
     assert res.items[1].amount == Decimal("90.00")
     assert res.items[1].recovered_field == "amount"
     assert res.items[1].ocr_confidence < 0.92
+
+
+def test_extract_ignores_total_inside_drug_name_and_splits_glued_batch_expiry() -> None:
+    """Medicine names with 'Total' do not trigger footer; glued batch/expiry split cleanly."""
+    rows = [
+        OcrRow(page=1, y_center=100, boxes=[], text="S.No Item Batch Exp Qty Rate Amount", confidence=0.95),
+        OcrRow(page=1, y_center=140, boxes=[], text="1 AlerfixTotal Tablet SR B42071 12/2027 2 235.82 471.64", confidence=0.95),
+        OcrRow(page=1, y_center=180, boxes=[], text="2 Alrgee 120mg Tablet B4210312/2027 1 29.93 29.93", confidence=0.95),
+        OcrRow(page=1, y_center=220, boxes=[], text="3 AdventForte457mgSyrupTangyOB42252 12/2027 1 100.00 100.00", confidence=0.95),
+        OcrRow(page=1, y_center=260, boxes=[], text="Grand Total: Rs. 601.57", confidence=0.95),
+    ]
+    res = extract_bill_from_ocr(rows)
+
+    assert len(res.items) == 3
+    assert res.items[0].name == "AlerfixTotal Tablet SR"
+    assert res.items[1].batch == "B42103"
+    assert res.items[1].expiry == "12/2027"
+    assert res.items[2].batch == "B42252"

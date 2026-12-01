@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 from pipeline.rules.above_mrp import check_above_mrp
-from pipeline.rules.models import BillContext, LineItem
+from pipeline.rules.models import BillContext, DrugMatch, LineItem
 
 
 def _make_item(
@@ -84,3 +84,32 @@ def test_above_mrp_rounds_amount_half_up_to_two_decimals() -> None:
 
     assert len(flags) == 1
     assert flags[0].amount == Decimal("3.33")
+
+
+def test_above_mrp_fuzzy_match_below_095_returns_review() -> None:
+    """Fuzzy match below 0.95 returns review with amount None instead of overcharge."""
+    item = LineItem(
+        line_no=1,
+        raw_text="Tab Azithromycin x1 @ 30.00",
+        name="Tab Azithromycin",
+        qty=Decimal(1),
+        unit_price=Decimal("30.00"),
+        amount=Decimal("30.00"),
+        mrp=Decimal("25.00"),
+        batch="B1",
+        item_date=date(2026, 11, 1),
+        ocr_confidence=0.95,
+        match=DrugMatch(
+            drug_id="1",
+            composition="azithromycin 500 mg",
+            strength="500 mg",
+            form="tablet",
+            match_score=0.90,
+        ),
+    )
+    ctx = BillContext(bill_total=None, gst_rate=Decimal("0.05"), items=[item])
+    flags = check_above_mrp(ctx)
+
+    assert len(flags) == 1
+    assert flags[0].severity == "review"
+    assert flags[0].amount is None

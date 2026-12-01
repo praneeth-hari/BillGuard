@@ -81,6 +81,33 @@ def check_arithmetic(context: BillContext) -> list[Flag]:
             return flags
 
         lines_sum = sum((item.amount for item in context.items), start=Decimal(0))
+        if (
+            context.subtotal is not None
+            and abs(lines_sum - context.subtotal) > ARITHMETIC_TOLERANCE
+        ):
+            flags.append(
+                Flag(
+                    check="arithmetic",
+                    severity="couldnt_verify",
+                    line_no=None,
+                    amount=None,
+                    evidence=build_evidence(
+                        bill_line_text=f"Subtotal: {context.subtotal}",
+                        rule="arithmetic",
+                        values_compared={
+                            "sum_of_line_amounts": str(lines_sum),
+                            "subtotal": str(context.subtotal),
+                        },
+                        formula="abs(sum(line_amounts) - subtotal) > 1",
+                    ),
+                    message=(
+                        f"Bill total check skipped because extracted lines ({lines_sum}) "
+                        f"do not match printed subtotal ({context.subtotal})."
+                    ),
+                )
+            )
+            return flags
+
         tax = context.tax_total or Decimal(0)
         discount = context.discount_total or Decimal(0)
         expected_total = lines_sum + tax - discount

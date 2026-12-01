@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import time
 from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
@@ -55,7 +56,10 @@ def run_evaluation(
     stats: dict[str, dict[str, Counter[str]]] = defaultdict(lambda: defaultdict(Counter))
     clean_bills = 0
     clean_false_alarm_bills = 0
+    total_alarm_flags = 0
+    total_false_alarm_flags = 0
     bill_scores: list[tuple[float, str, str, list[str]]] = []
+    t_start = time.perf_counter()
 
     with session_factory() as session:
         index = DrugIndex.from_session(session)
@@ -152,9 +156,12 @@ def run_evaluation(
                 is_alarm = f.severity == "overcharge" or (
                     f.check == "duplicate" and f.severity == "review"
                 )
-                if is_alarm and (f.check, f.line_no) not in planted_map:
-                    stats[diff][f.check]["false_alarms"] += 1
-                    reasons.append(f"false alarm {f.check} (line {f.line_no})")
+                if is_alarm:
+                    total_alarm_flags += 1
+                    if (f.check, f.line_no) not in planted_map:
+                        total_false_alarm_flags += 1
+                        stats[diff][f.check]["false_alarms"] += 1
+                        reasons.append(f"false alarm {f.check} (line {f.line_no})")
 
             line_acc = bill_line_hits / max(1, len(gt_items))
             penalty = sum(1 for r in reasons if "missed" in r or "false alarm" in r)
@@ -162,18 +169,25 @@ def run_evaluation(
 
     engine.dispose()
 
+    elapsed = time.perf_counter() - t_start
+    avg_sec = elapsed / max(1, len(bill_jsons))
     total_gt_lines = sum(c["total"] for c in ext_totals.values())
     total_ok_lines = sum(c["correct"] for c in ext_totals.values())
     ext_pct = (total_ok_lines / total_gt_lines * 100.0) if total_gt_lines else 0.0
     clean_fa_pct = (clean_false_alarm_bills / clean_bills * 100.0) if clean_bills else 0.0
+    overall_fa_pct = (
+        (total_false_alarm_flags / total_alarm_flags * 100.0) if total_alarm_flags else 0.0
+    )
 
     md_lines = [
         "# BillGuard Image Evaluation Results",
         "",
         f"- **Bills evaluated:** {len(bill_jsons)}",
         f"- **LLM fallback:** {'enabled' if use_llm_fallback else 'disabled'}",
+        f"- **Average time per bill:** {avg_sec:.2f}s (total {elapsed:.1f}s)",
         f"- **Overall extraction accuracy:** {total_ok_lines}/{total_gt_lines} ({ext_pct:.1f}%)",
         f"- **Clean-bill false-alarm rate:** {clean_false_alarm_bills}/{clean_bills} ({clean_fa_pct:.1f}%)",
+        f"- **Overall false-alarm share:** {total_false_alarm_flags}/{total_alarm_flags} ({overall_fa_pct:.1f}%)",
         "",
         "## Extraction Accuracy by Difficulty",
         "",

@@ -11,12 +11,17 @@ from pipeline.ocr.engine import OcrRow
 _DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2}|\d{2}[-/]\d{2}[-/]\d{4})\b")
 _EXPIRY_RE = re.compile(r"^(\d{2}/\d{2,4})$")
 _GLUED_EXPIRY_QTY_RE = re.compile(r"^(\d{2}/\d{4})(\d+)$")
+_GLUED_BATCH_EXPIRY_RE = re.compile(r"^([A-Za-z]\d{4,8})(\d{2}/\d{4})$")
+_GLUED_NAME_BATCH_RE = re.compile(r"^(.+?)([A-Z]\d{4,8})$")
 _GST_PCT_RE = re.compile(r"gst\s*\(?\s*(\d+(?:\.\d+)?)\s*%", re.IGNORECASE)
 _NUM_CLEAN_TRANS = str.maketrans({"O": "0", "o": "0", "l": "1", "I": "1", "S": "5", "s": "5"})
 _NUM_TOKEN_RE = re.compile(r"^(?:rs\.?|₹)?\s*[\d,OolISs]+(?:\.[\dOolISs]+)?$", re.IGNORECASE)
 
 _HEADER_KEYWORDS = ("qty", "rate", "price", "amount", "item", "description")
-_FOOTER_KEYWORDS = ("subtotal", "sub total", "grand total", "net total", "total", "discount", "gst")
+_FOOTER_RE = re.compile(
+    r"(?:sub\s*total|grand\s*total|net\s*total|discount|gst|^total\b)",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -86,8 +91,7 @@ def _is_header_row(text: str) -> bool:
 
 
 def _is_footer_row(text: str) -> bool:
-    lowered = text.lower()
-    return any(kw in lowered for kw in _FOOTER_KEYWORDS)
+    return bool(_FOOTER_RE.search(text.strip()))
 
 
 def parse_footer(rows: list[OcrRow]) -> ExtractedFooter:
@@ -142,12 +146,17 @@ def parse_footer(rows: list[OcrRow]) -> ExtractedFooter:
 def _split_glued_tokens(tokens: list[str]) -> list[str]:
     out: list[str] = []
     for tok in tokens:
-        m = _GLUED_EXPIRY_QTY_RE.match(tok)
-        if m:
-            out.append(m.group(1))
-            out.append(m.group(2))
-        else:
-            out.append(tok)
+        m_exp = _GLUED_EXPIRY_QTY_RE.match(tok)
+        if m_exp:
+            out.append(m_exp.group(1))
+            out.append(m_exp.group(2))
+            continue
+        m_bat = _GLUED_BATCH_EXPIRY_RE.match(tok)
+        if m_bat:
+            out.append(m_bat.group(1))
+            out.append(m_bat.group(2))
+            continue
+        out.append(tok)
     return out
 
 
@@ -217,6 +226,11 @@ def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
     ):
         batch = left_tokens[-1]
         left_tokens = left_tokens[:-1]
+    elif left_tokens:
+        m_nb = _GLUED_NAME_BATCH_RE.match(left_tokens[-1])
+        if m_nb:
+            left_tokens[-1] = m_nb.group(1)
+            batch = m_nb.group(2)
 
     name = " ".join(left_tokens).strip()
     if not name:

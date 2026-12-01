@@ -18,6 +18,7 @@ from pipeline.matching.matcher import (
     match_drug,
     normalise_bill_drug_name,
     resolve_unit_mrp,
+    select_best_variant_and_unit,
 )
 
 
@@ -223,3 +224,38 @@ def test_normalise_bill_drug_name_splits_glued_tokens() -> None:
     """OCR-glued digits and CamelCase boundaries are separated before matching."""
     assert normalise_bill_drug_name("Avil 25Tablet") == "avil 25 tablet"
     assert normalise_bill_drug_name("Aeromont-BTablet") == "aeromont b tablet"
+
+
+def test_select_best_variant_picks_matching_pack_size() -> None:
+    """When a brand has multiple pack sizes, select the variant matching billed_unit_price."""
+    small = IndexedDrug(
+        id=1,
+        brand_name="Acivir Cream",
+        normalised_name="acivir cream",
+        composition="acyclovir 5%",
+        strength="5%",
+        form="cream",
+        mrp=Decimal("72.53"),
+        units_per_pack=5,
+        unit_type="gm",
+        mrp_per_unit=Decimal("14.5060"),
+    )
+    large = IndexedDrug(
+        id=2,
+        brand_name="Acivir Cream",
+        normalised_name="acivir cream",
+        composition="acyclovir 5%",
+        strength="5%",
+        form="cream",
+        mrp=Decimal("146.41"),
+        units_per_pack=10,
+        unit_type="gm",
+        mrp_per_unit=Decimal("14.6410"),
+    )
+    idx = DrugIndex([small, large])
+    match_res = idx.match("Acivir Cream")
+    assert match_res is not None
+    chosen, unit_res = select_best_variant_and_unit(match_res, Decimal("131.77"))
+    assert chosen.id == 2
+    assert unit_res.interpretation == "per_pack"
+    assert unit_res.reference_mrp == Decimal("146.41")

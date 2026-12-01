@@ -64,6 +64,7 @@ class MatchResult:
 
     drug_match: DrugMatch
     drug: IndexedDrug
+    variants: tuple[IndexedDrug, ...] = ()
 
 
 def normalise_bill_drug_name(text: str) -> str:
@@ -82,12 +83,13 @@ class DrugIndex:
 
     def __init__(self, drugs: list[IndexedDrug]) -> None:
         self._drugs = drugs
-        self._by_norm_name: dict[str, IndexedDrug] = {}
+        self._by_norm_name: dict[str, list[IndexedDrug]] = {}
         self._norm_names: list[str] = []
         for d in drugs:
             if d.normalised_name not in self._by_norm_name:
-                self._by_norm_name[d.normalised_name] = d
+                self._by_norm_name[d.normalised_name] = []
                 self._norm_names.append(d.normalised_name)
+            self._by_norm_name[d.normalised_name].append(d)
 
     @classmethod
     def from_session(cls, session: Session) -> "DrugIndex":
@@ -127,8 +129,9 @@ class DrugIndex:
         if not norm_query or not self._norm_names:
             return None
 
-        exact = self._by_norm_name.get(norm_query)
-        if exact is not None:
+        exact_list = self._by_norm_name.get(norm_query)
+        if exact_list:
+            exact = exact_list[0]
             return MatchResult(
                 drug_match=DrugMatch(
                     drug_id=str(exact.id),
@@ -138,6 +141,7 @@ class DrugIndex:
                     match_score=1.0,
                 ),
                 drug=exact,
+                variants=tuple(exact_list),
             )
 
         best = process.extractOne(
@@ -154,7 +158,8 @@ class DrugIndex:
         if score < DRUG_MATCH_THRESHOLD:
             return None
 
-        drug = self._by_norm_name[matched_name]
+        variants = self._by_norm_name[matched_name]
+        drug = variants[0]
         return MatchResult(
             drug_match=DrugMatch(
                 drug_id=str(drug.id),
@@ -164,6 +169,7 @@ class DrugIndex:
                 match_score=score,
             ),
             drug=drug,
+            variants=tuple(variants),
         )
 
 
@@ -196,6 +202,33 @@ def resolve_unit_mrp(drug: IndexedDrug, billed_unit_price: Decimal) -> UnitResol
         )
 
     return UnitResolution(interpretation="unclear", reference_mrp=None)
+
+
+def select_best_variant_and_unit(
+    match_res: MatchResult,
+    billed_unit_price: Decimal,
+) -> tuple[IndexedDrug, UnitResolution]:
+    """Pick the pack variant whose MRP/unit MRP best matches billed_unit_price."""
+    candidates = match_res.variants if match_res.variants else (match_res.drug,)
+    best_drug = match_res.drug
+    best_res = resolve_unit_mrp(best_drug, billed_unit_price)
+    best_dist: Decimal | None = (
+        abs(billed_unit_price - best_res.reference_mrp)
+        if best_res.reference_mrp is not None
+        else None
+    )
+
+    for cand in candidates[1:]:
+        res = resolve_unit_mrp(cand, billed_unit_price)
+        if res.reference_mrp is None:
+            continue
+        dist = abs(billed_unit_price - res.reference_mrp)
+        if best_dist is None or dist < best_dist:
+            best_drug = cand
+            best_res = res
+            best_dist = dist
+
+    return best_drug, best_res
 
 
 def find_cheapest_generic(

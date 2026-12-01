@@ -131,3 +131,28 @@ def test_cli_check_ceiling_bill_per_pack_conversion() -> None:
     assert flag.evidence["unit_interpretation"] == "per_pack"
     assert flag.evidence["units_per_pack"] == 15
     assert total == Decimal("2.26")
+
+
+def test_cli_duplicate_with_bill_level_date_only() -> None:
+    """Items without per-line dates inherit bill_date so duplicates are caught."""
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    bill_data = {
+        "bill_date": "2026-11-15",
+        "bill_total": "105.00",
+        "tax_total": "5.00",
+        "discount_total": "0.00",
+        "gst_rate": "0.05",
+        "items": [
+            {"name": "Dolo 650 Tablet", "qty": 1, "unit_price": "50.00", "amount": "50.00", "batch": "B1"},
+            {"name": "Dolo 650 Tablet", "qty": 1, "unit_price": "50.00", "amount": "50.00", "batch": "B1"},
+        ],
+    }
+
+    with session_factory() as session:
+        _, flags, _ = check_bill_data(bill_data, session)
+    engine.dispose()
+
+    assert any(f.check == "duplicate" and f.severity == "review" and f.line_no == 2 for f in flags)

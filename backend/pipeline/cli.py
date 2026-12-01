@@ -17,7 +17,7 @@ from pipeline.matching.matcher import (
     DrugIndex,
     find_ceiling_price,
     find_cheapest_generic,
-    resolve_unit_mrp,
+    select_best_variant_and_unit,
 )
 from pipeline.ocr.engine import OcrRow, run_ocr
 from pipeline.rules.engine import run_all_checks, total_possible_overcharge
@@ -75,7 +75,7 @@ def check_bill_data(
         amount = Decimal(str(raw["amount"]))
         explicit_mrp = _to_decimal(raw.get("mrp"))
         batch = raw.get("batch")
-        item_date = _to_date(raw.get("date"))
+        item_date = _to_date(raw.get("date")) or bill_as_of
         ocr_conf = float(raw.get("ocr_confidence", 1.0))
         if raw.get("recovered_field"):
             recovered_fields[idx] = str(raw["recovered_field"])
@@ -84,8 +84,9 @@ def check_bill_data(
         drug_match = match_res.drug_match if match_res is not None else None
 
         resolved_mrp = explicit_mrp
+        matched_drug = match_res.drug if match_res is not None else None
         if match_res is not None:
-            unit_res = resolve_unit_mrp(match_res.drug, unit_price)
+            matched_drug, unit_res = select_best_variant_and_unit(match_res, unit_price)
             unit_interpretations[idx] = unit_res.interpretation
             if explicit_mrp is None:
                 resolved_mrp = unit_res.reference_mrp
@@ -101,8 +102,8 @@ def check_bill_data(
                             "rule": "unit_normalisation",
                             "values_compared": {
                                 "billed_unit_price": str(unit_price),
-                                "pack_mrp": str(match_res.drug.mrp),
-                                "mrp_per_unit": str(match_res.drug.mrp_per_unit),
+                                "pack_mrp": str(matched_drug.mrp),
+                                "mrp_per_unit": str(matched_drug.mrp_per_unit),
                             },
                             "formula": "0.5x <= billed_unit_price <= 2x",
                             "unit_interpretation": "unclear",
@@ -114,22 +115,22 @@ def check_bill_data(
                     )
                 )
 
-            if drug_match is not None and drug_match.composition:
-                gen = find_cheapest_generic(drug_match.composition, session)
+            if drug_match is not None and matched_drug.composition:
+                gen = find_cheapest_generic(matched_drug.composition, session)
                 if gen is not None:
-                    generic_lookup[(drug_match.composition, drug_match.strength)] = gen
+                    generic_lookup[(matched_drug.composition, matched_drug.strength or "")] = gen
 
-                ceiling = find_ceiling_price(match_res.drug, session, as_of=bill_as_of)
+                ceiling = find_ceiling_price(matched_drug, session, as_of=bill_as_of)
                 if ceiling is not None and unit_res.interpretation != "unclear":
                     per_unit_price = ceiling.ceiling_price
-                    if unit_res.interpretation == "per_pack" and match_res.drug.units_per_pack:
-                        converted = per_unit_price * Decimal(match_res.drug.units_per_pack)
+                    if unit_res.interpretation == "per_pack" and matched_drug.units_per_pack:
+                        converted = per_unit_price * Decimal(matched_drug.units_per_pack)
                         ceiling_lookup[drug_match.drug_id] = replace(
                             ceiling, ceiling_price=converted
                         )
                         ceiling_conversions[idx] = {
                             "unit_interpretation": "per_pack",
-                            "units_per_pack": match_res.drug.units_per_pack,
+                            "units_per_pack": matched_drug.units_per_pack,
                             "per_unit_ceiling_price": f"{per_unit_price:.2f}",
                             "converted_ceiling_price": f"{converted:.2f}",
                         }
@@ -180,6 +181,7 @@ def check_bill_data(
         discount_total=_to_decimal(bill_data.get("discount_total")),
         as_of=bill_as_of,
         has_unparsed_rows=bool(bill_data.get("has_unparsed_rows", False)),
+        subtotal=_to_decimal(bill_data.get("subtotal")),
     )
 
     engine_flags = run_all_checks(context, ceiling_lookup, generic_lookup)
@@ -273,13 +275,20 @@ def extraction_to_bill_dict(extraction: ExtractionResult) -> dict[str, Any]:
             "amount": str(item.amount),
             "batch": item.batch,
             "date": bill_date_str,
-            "ocr_confidence": item.ocr_confidence,
+            "ocr_confidence": (
+                min(item.ocr_confidence, 0.75)
+                if item.source != "llm" and abs(item.amount - (item.qty * item.unit_price)) > Decimal(1)
+                else item.ocr_confidence
+            ),
             "recovered_field": item.recovered_field,
         }
         for item in extraction.items
     ]
     return {
         "bill_date": bill_date_str,
+        "subtotal": str(extraction.footer.subtotal)
+        if extraction.footer.subtotal is not None
+        else None,
         "bill_total": str(extraction.footer.bill_total)
         if extraction.footer.bill_total is not None
         else None,

@@ -4,18 +4,18 @@
   "shop_name": "SAMPLE - Banyan Health Store (Demo)",
   "shop_address": "19 FC Road, Pune, Maharashtra 411004",
   "difficulty": "clean",
-  "scenario": "arithmetic_total",
+  "scenario": "above_mrp",
   "gst_rate": "0.05",
-  "subtotal": "353.62",
-  "tax_total": "17.68",
+  "subtotal": "394.82",
+  "tax_total": "19.74",
   "discount_total": "0.00",
-  "bill_total": "396.30",
+  "bill_total": "414.56",
   "items": [
     {
       "name": "Avomine Tablet",
       "qty": 2,
-      "unit_price": "50.38",
-      "amount": "100.76",
+      "unit_price": "70.98",
+      "amount": "141.96",
       "batch": "B42041",
       "expiry": "12/2027",
       "date": "2026-11-05"
@@ -41,9 +41,9 @@
   ],
   "planted_errors": [
     {
-      "check": "arithmetic",
-      "line_no": null,
-      "expected_overcharge": "25.00"
+      "check": "above_mrp",
+      "line_no": 1,
+      "expected_overcharge": "30.00"
     }
   ]
 }

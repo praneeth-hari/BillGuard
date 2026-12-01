@@ -83,3 +83,24 @@ def test_ocr_and_extraction_on_two_committed_sample_images() -> None:
         res = extract_bill_from_ocr(rows)
         assert len(res.items) >= 2
         assert res.footer.bill_total is not None
+
+
+def test_extract_fixes_numeric_ocr_confusions_and_recovers_missing_amount() -> None:
+    """Numeric OCR confusions (O/0, l/1, S/5) are fixed and 1 missing number is recovered."""
+    rows = [
+        OcrRow(page=1, y_center=100, boxes=[], text="S.No Item Batch Exp Qty Rate Amount", confidence=0.95),
+        OcrRow(page=1, y_center=140, boxes=[], text="1 Solvin Tablet B123 12/2027 2 5O.0O 1OO.00", confidence=0.95),
+        OcrRow(page=1, y_center=180, boxes=[], text="2 Dolo 650 Tablet B124 12/2027 3 30.00 ???", confidence=0.92),
+        OcrRow(page=1, y_center=220, boxes=[], text="Grand Total: Rs. 190.00", confidence=0.95),
+    ]
+    res = extract_bill_from_ocr(rows)
+
+    assert len(res.items) == 2
+    assert res.items[0].name == "Solvin Tablet"
+    assert res.items[0].unit_price == Decimal("50.00")
+    assert res.items[0].amount == Decimal("100.00")
+    assert res.items[0].recovered_field is None
+
+    assert res.items[1].amount == Decimal("90.00")
+    assert res.items[1].recovered_field == "amount"
+    assert res.items[1].ocr_confidence < 0.92

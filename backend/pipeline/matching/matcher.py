@@ -67,8 +67,11 @@ class MatchResult:
 
 
 def normalise_bill_drug_name(text: str) -> str:
-    """Lowercase, remove punctuation, and expand common pharmacy abbreviations."""
-    lowered = text.strip().lower()
+    """Split glued digits/CamelCase, lowercase, strip punctuation, expand abbreviations."""
+    spaced = re.sub(r"(\d)([a-zA-Z])", r"\1 \2", text.strip())
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", spaced)
+    spaced = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", spaced)
+    lowered = spaced.lower()
     cleaned = _PUNCT_RE.sub(" ", lowered)
     tokens = [_ABBREVIATIONS.get(tok, tok) for tok in cleaned.split()]
     return " ".join(tokens)

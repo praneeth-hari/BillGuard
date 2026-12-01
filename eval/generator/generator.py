@@ -173,10 +173,11 @@ def generate_bills(
     if ceil_drugs:
         scenarios.append("ceiling_price")
 
+    pairs = [(s, d) for s in scenarios for d in _DIFFICULTIES]
+
     generated: list[Path] = []
     for i in range(1, count + 1):
-        scenario = scenarios[(i - 1) % len(scenarios)]
-        difficulty = _DIFFICULTIES[(i - 1) % len(_DIFFICULTIES)]
+        scenario, difficulty = pairs[(i - 1) % len(pairs)]
         shop_name, shop_address = _SHOPS[(i - 1) % len(_SHOPS)]
         bill_date = f"2026-11-{(i % 28) + 1:02d}"
 

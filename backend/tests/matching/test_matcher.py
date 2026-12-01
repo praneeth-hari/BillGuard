@@ -16,6 +16,7 @@ from pipeline.matching.matcher import (
     find_ceiling_price,
     find_cheapest_generic,
     match_drug,
+    normalise_bill_drug_name,
     resolve_unit_mrp,
 )
 
@@ -216,3 +217,9 @@ def test_find_ceiling_price_exact_combination_and_form_mismatch(db_session: Sess
         mrp_per_unit=Decimal("2.0000"),
     )
     assert find_ceiling_price(tablet_500, db_session) is None
+
+
+def test_normalise_bill_drug_name_splits_glued_tokens() -> None:
+    """OCR-glued digits and CamelCase boundaries are separated before matching."""
+    assert normalise_bill_drug_name("Avil 25Tablet") == "avil 25 tablet"
+    assert normalise_bill_drug_name("Aeromont-BTablet") == "aeromont b tablet"

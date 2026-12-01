@@ -71,6 +71,7 @@ class BillContext:
     tax_total: Decimal | None = None
     discount_total: Decimal | None = None
     as_of: date | None = None
+    has_unparsed_rows: bool = False
 
 
 @dataclass(frozen=True)

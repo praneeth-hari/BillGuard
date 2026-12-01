@@ -9,9 +9,11 @@ from data.common import parse_money
 from pipeline.ocr.engine import OcrRow
 
 _DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2}|\d{2}[-/]\d{2}[-/]\d{4})\b")
-_EXPIRY_RE = re.compile(r"\b(\d{2}/\d{2,4})\b")
+_EXPIRY_RE = re.compile(r"^(\d{2}/\d{2,4})$")
+_GLUED_EXPIRY_QTY_RE = re.compile(r"^(\d{2}/\d{4})(\d+)$")
 _GST_PCT_RE = re.compile(r"gst\s*\(?\s*(\d+(?:\.\d+)?)\s*%", re.IGNORECASE)
-_NUM_TOKEN_RE = re.compile(r"^(?:rs\.?|₹)?\s*\d[\d,]*(?:\.\d+)?$", re.IGNORECASE)
+_NUM_CLEAN_TRANS = str.maketrans({"O": "0", "o": "0", "l": "1", "I": "1", "S": "5", "s": "5"})
+_NUM_TOKEN_RE = re.compile(r"^(?:rs\.?|₹)?\s*[\d,OolISs]+(?:\.[\dOolISs]+)?$", re.IGNORECASE)
 
 _HEADER_KEYWORDS = ("qty", "rate", "price", "amount", "item", "description")
 _FOOTER_KEYWORDS = ("subtotal", "sub total", "grand total", "net total", "total", "discount", "gst")
@@ -42,6 +44,8 @@ class ExtractedLine:
     unit_price: Decimal
     amount: Decimal
     ocr_confidence: float
+    recovered_field: str | None = None
+    source: str = "rules"
 
 
 @dataclass(frozen=True)
@@ -51,6 +55,15 @@ class ExtractionResult:
     items: list[ExtractedLine]
     unparsed_lines: list[OcrRow]
     footer: ExtractedFooter
+
+
+def parse_ocr_number(token: str) -> Decimal | None:
+    """Parse a numeric-column OCR token after fixing common O/0, l/1, S/5 confusions."""
+    stripped = token.strip()
+    if not _NUM_TOKEN_RE.match(stripped):
+        return None
+    fixed = stripped.translate(_NUM_CLEAN_TRANS)
+    return parse_money(fixed)
 
 
 def _parse_bill_date(text: str) -> date | None:
@@ -97,13 +110,12 @@ def parse_footer(rows: list[OcrRow]) -> ExtractedFooter:
         if not _is_footer_row(text):
             continue
 
-        # Extract trailing monetary value after label/colon
         money_match = re.search(
-            r"(?:rs\.?|₹|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*$",
+            r"(?:rs\.?|₹|inr)?\s*([\d,OolISs]+(?:\.[\dOolISs]+)?)\s*$",
             text,
             re.IGNORECASE,
         )
-        val = parse_money(money_match.group(1)) if money_match else None
+        val = parse_ocr_number(money_match.group(1)) if money_match else None
 
         if "subtotal" in lowered or "sub total" in lowered:
             subtotal = val
@@ -127,39 +139,68 @@ def parse_footer(rows: list[OcrRow]) -> ExtractedFooter:
     )
 
 
+def _split_glued_tokens(tokens: list[str]) -> list[str]:
+    out: list[str] = []
+    for tok in tokens:
+        m = _GLUED_EXPIRY_QTY_RE.match(tok)
+        if m:
+            out.append(m.group(1))
+            out.append(m.group(2))
+        else:
+            out.append(tok)
+    return out
+
+
+def _recover_three_numbers(
+    qty: Decimal | None,
+    unit_price: Decimal | None,
+    amount: Decimal | None,
+) -> tuple[Decimal, Decimal, Decimal, str | None] | None:
+    if qty is not None and unit_price is not None and amount is not None:
+        if qty <= 0 or unit_price <= 0:
+            return None
+        return qty, unit_price, amount, None
+
+    if qty is not None and unit_price is not None and amount is None:
+        if qty <= 0 or unit_price <= 0:
+            return None
+        return qty, unit_price, (qty * unit_price).quantize(Decimal("0.01")), "amount"
+
+    if qty is not None and amount is not None and unit_price is None:
+        if qty <= 0 or amount <= 0:
+            return None
+        return qty, (amount / qty).quantize(Decimal("0.01")), amount, "unit_price"
+
+    if unit_price is not None and amount is not None and qty is None:
+        if unit_price <= 0 or amount <= 0:
+            return None
+        est_qty = (amount / unit_price).quantize(Decimal(1))
+        if est_qty >= 1 and abs(est_qty * unit_price - amount) <= Decimal(1):
+            return est_qty, unit_price, amount, "qty"
+
+    return None
+
+
 def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
-    tokens = row.text.split()
+    tokens = _split_glued_tokens(row.text.split())
     if len(tokens) < 4:
         return None
 
-    # Trailing 3 numeric tokens: qty, unit_price, amount
-    num_tokens: list[Decimal] = []
-    idx = len(tokens) - 1
-    while idx >= 0 and len(num_tokens) < 3:
-        tok = tokens[idx]
-        if _NUM_TOKEN_RE.match(tok):
-            val = parse_money(tok)
-            if val is not None:
-                num_tokens.append(val)
-                idx -= 1
-                continue
-        break
+    t_qty = parse_ocr_number(tokens[-3])
+    t_rate = parse_ocr_number(tokens[-2])
+    t_amt = parse_ocr_number(tokens[-1])
 
-    if len(num_tokens) < 3:
+    recovered = _recover_three_numbers(t_qty, t_rate, t_amt)
+    if recovered is None:
         return None
 
-    amount, unit_price, qty = num_tokens[0], num_tokens[1], num_tokens[2]
-    if qty <= 0:
-        return None
-
-    left_tokens = tokens[: idx + 1]
+    qty, unit_price, amount, recovered_field = recovered
+    left_tokens = tokens[:-3]
     if not left_tokens:
         return None
 
-    # Strip leading S.No (e.g. "1" or "1.")
     if re.match(r"^\d+\.?$", left_tokens[0]):
         left_tokens = left_tokens[1:]
-
     if not left_tokens:
         return None
 
@@ -182,6 +223,9 @@ def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
         return None
 
     conf = min(b.confidence for b in row.boxes) if row.boxes else row.confidence
+    if recovered_field is not None:
+        conf = max(0.0, round(conf - 0.10, 4))
+
     return ExtractedLine(
         line_no=line_no,
         raw_text=row.text,
@@ -192,6 +236,7 @@ def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
         unit_price=unit_price,
         amount=amount,
         ocr_confidence=conf,
+        recovered_field=recovered_field,
     )
 
 

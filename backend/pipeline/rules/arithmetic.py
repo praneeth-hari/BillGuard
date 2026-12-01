@@ -49,8 +49,13 @@ def check_arithmetic(context: BillContext) -> list[Flag]:
                 )
             )
 
-    if context.bill_total is not None and context.items:
-        if any_low_ocr:
+    if context.bill_total is not None and (context.items or context.has_unparsed_rows):
+        if any_low_ocr or context.has_unparsed_rows:
+            reason = (
+                "unparsed table rows"
+                if context.has_unparsed_rows
+                else f"OCR confidence below {OCR_CONFIDENCE_THRESHOLD:.2f}"
+            )
             flags.append(
                 Flag(
                     check="arithmetic",
@@ -63,13 +68,14 @@ def check_arithmetic(context: BillContext) -> list[Flag]:
                         values_compared={
                             "bill_total": str(context.bill_total),
                             "ocr_threshold": OCR_CONFIDENCE_THRESHOLD,
+                            "has_unparsed_rows": context.has_unparsed_rows,
                         },
-                        formula="any(line.ocr_confidence < OCR_CONFIDENCE_THRESHOLD)",
+                        formula=(
+                            "any(line.ocr_confidence < OCR_CONFIDENCE_THRESHOLD) "
+                            "or has_unparsed_rows"
+                        ),
                     ),
-                    message=(
-                        "Bill total check skipped because one or more lines have "
-                        f"OCR confidence below {OCR_CONFIDENCE_THRESHOLD:.2f}."
-                    ),
+                    message=f"Bill total check skipped due to {reason}.",
                 )
             )
             return flags

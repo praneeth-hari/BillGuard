@@ -10,6 +10,9 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "postgresql+psycopg://billguard:billguard@localhost:5432/billguard"
     REDIS_URL: str = "redis://localhost:6379/0"
+    OLLAMA_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL: str = "qwen2.5:7b-instruct"
+    OLLAMA_TIMEOUT_SECONDS: float = 15.0
 
 
 settings = Settings()

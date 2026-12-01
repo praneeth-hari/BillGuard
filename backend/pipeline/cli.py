@@ -11,14 +11,15 @@ from typing import Any
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from pipeline.extraction.extractor import ExtractionResult, extract_bill_from_ocr
+from pipeline.extraction.extractor import ExtractedLine, ExtractionResult, extract_bill_from_ocr
+from pipeline.llm_guard.guard import LlmClient, parse_unparsed_row_with_llm
 from pipeline.matching.matcher import (
     DrugIndex,
     find_ceiling_price,
     find_cheapest_generic,
     resolve_unit_mrp,
 )
-from pipeline.ocr.engine import run_ocr
+from pipeline.ocr.engine import OcrRow, run_ocr
 from pipeline.rules.engine import run_all_checks, total_possible_overcharge
 from pipeline.rules.models import (
     BillContext,
@@ -61,6 +62,7 @@ def check_bill_data(
     ceiling_lookup: dict[str, CeilingPrice] = {}
     unit_interpretations: dict[int, str] = {}
     ceiling_conversions: dict[int, dict[str, Any]] = {}
+    recovered_fields: dict[int, str] = {}
     extra_unverified: list[Flag] = []
     bill_as_of = _to_date(bill_data.get("bill_date") or bill_data.get("as_of"))
     if bill_as_of is None and raw_items:
@@ -75,6 +77,8 @@ def check_bill_data(
         batch = raw.get("batch")
         item_date = _to_date(raw.get("date"))
         ocr_conf = float(raw.get("ocr_confidence", 1.0))
+        if raw.get("recovered_field"):
+            recovered_fields[idx] = str(raw["recovered_field"])
 
         match_res = drug_index.match(name)
         drug_match = match_res.drug_match if match_res is not None else None
@@ -175,29 +179,29 @@ def check_bill_data(
         tax_total=_to_decimal(bill_data.get("tax_total")),
         discount_total=_to_decimal(bill_data.get("discount_total")),
         as_of=bill_as_of,
+        has_unparsed_rows=bool(bill_data.get("has_unparsed_rows", False)),
     )
 
     engine_flags = run_all_checks(context, ceiling_lookup, generic_lookup)
 
     enriched_flags: list[Flag] = []
     for flag in engine_flags:
+        new_ev = dict(flag.evidence)
+        changed = False
         if (
             flag.check == "above_mrp"
             and flag.line_no in unit_interpretations
-            and "unit_interpretation" not in flag.evidence
+            and "unit_interpretation" not in new_ev
         ):
-            new_ev = dict(flag.evidence)
             new_ev["unit_interpretation"] = unit_interpretations[flag.line_no]
-            enriched_flags.append(replace(flag, evidence=new_ev))
-        elif (
-            flag.check == "ceiling_price"
-            and flag.line_no in ceiling_conversions
-        ):
-            new_ev = dict(flag.evidence)
+            changed = True
+        if flag.check == "ceiling_price" and flag.line_no in ceiling_conversions:
             new_ev.update(ceiling_conversions[flag.line_no])
-            enriched_flags.append(replace(flag, evidence=new_ev))
-        else:
-            enriched_flags.append(flag)
+            changed = True
+        if flag.line_no in recovered_fields:
+            new_ev["recovered_field"] = recovered_fields[flag.line_no]
+            changed = True
+        enriched_flags.append(replace(flag, evidence=new_ev) if changed else flag)
 
     all_flags = [*enriched_flags, *extra_unverified]
     deduped_flags: list[Flag] = []
@@ -270,6 +274,7 @@ def extraction_to_bill_dict(extraction: ExtractionResult) -> dict[str, Any]:
             "batch": item.batch,
             "date": bill_date_str,
             "ocr_confidence": item.ocr_confidence,
+            "recovered_field": item.recovered_field,
         }
         for item in extraction.items
     ]
@@ -287,6 +292,7 @@ def extraction_to_bill_dict(extraction: ExtractionResult) -> dict[str, Any]:
         "gst_rate": str(extraction.footer.gst_rate)
         if extraction.footer.gst_rate is not None
         else "0.05",
+        "has_unparsed_rows": bool(extraction.unparsed_lines),
         "items": items,
     }
 
@@ -295,10 +301,35 @@ def check_bill_image(
     image_path: Path,
     session: Session,
     index: DrugIndex | None = None,
+    use_llm_fallback: bool = False,
+    llm_client: LlmClient | None = None,
 ) -> tuple[ExtractionResult, list[LineItem], list[Flag], Decimal]:
-    """Run OCR -> extraction -> matching -> rules on an image or PDF bill."""
+    """Run OCR -> extraction -> (optional LLM fallback) -> matching -> rules."""
     ocr_rows = run_ocr(image_path)
     extraction = extract_bill_from_ocr(ocr_rows)
+
+    if use_llm_fallback and extraction.unparsed_lines:
+        recovered_items: list[ExtractedLine] = list(extraction.items)
+        remaining_unparsed: list[OcrRow] = []
+        next_line_no = len(recovered_items) + 1
+        for row in extraction.unparsed_lines:
+            parsed = parse_unparsed_row_with_llm(
+                row.text,
+                ocr_confidence=row.confidence,
+                line_no=next_line_no,
+                client=llm_client,
+            )
+            if parsed is not None:
+                recovered_items.append(parsed)
+                next_line_no += 1
+            else:
+                remaining_unparsed.append(row)
+        extraction = ExtractionResult(
+            items=recovered_items,
+            unparsed_lines=remaining_unparsed,
+            footer=extraction.footer,
+        )
+
     bill_data = extraction_to_bill_dict(extraction)
     items, flags, total = check_bill_data(bill_data, session, index=index)
     return extraction, items, flags, total
@@ -316,6 +347,11 @@ def main() -> None:
     img_p = sub.add_parser("check-image", help="Run OCR + extraction + rules on a bill image.")
     img_p.add_argument("image_file", type=Path, help="Path to bill PNG/JPG/PDF")
     img_p.add_argument("--db", required=True, help="SQLite file path or SQLAlchemy DB URL")
+    img_p.add_argument(
+        "--llm-fallback",
+        action="store_true",
+        help="Use Ollama LLM fallback for unparsed table rows",
+    )
 
     args = parser.parse_args()
     if args.command == "check":
@@ -330,7 +366,11 @@ def main() -> None:
         engine = create_engine(_to_db_url(args.db))
         session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
         with session_factory() as session:
-            extraction, items, flags, total = check_bill_image(args.image_file, session)
+            extraction, items, flags, total = check_bill_image(
+                args.image_file,
+                session,
+                use_llm_fallback=args.llm_fallback,
+            )
         engine.dispose()
         print(format_report(args.image_file, items, flags, total))
         if extraction.unparsed_lines:

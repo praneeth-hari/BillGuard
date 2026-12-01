@@ -120,6 +120,25 @@ def test_arithmetic_bill_total_skipped_when_any_line_has_low_ocr() -> None:
     assert bill_flags[0].amount is None
 
 
+def test_arithmetic_bill_total_skipped_when_unparsed_rows_exist() -> None:
+    """If has_unparsed_rows is True, bill-total check returns bill-level couldnt_verify."""
+    good = _make_item(line_no=1, qty=Decimal(1), unit_price=Decimal("50.00"), amount=Decimal("50.00"))
+    ctx = BillContext(
+        bill_total=Decimal("200.00"),
+        gst_rate=Decimal("0.05"),
+        items=[good],
+        tax_total=Decimal(0),
+        has_unparsed_rows=True,
+    )
+
+    flags = check_arithmetic(ctx)
+
+    bill_flags = [f for f in flags if f.line_no is None]
+    assert len(bill_flags) == 1
+    assert bill_flags[0].severity == "couldnt_verify"
+    assert bill_flags[0].amount is None
+
+
 def test_arithmetic_does_not_flag_exact_match() -> None:
     """Exact line and bill total calculations produce no flags."""
     item = _make_item(qty=Decimal(3), unit_price=Decimal("40.00"), amount=Decimal("120.00"))

@@ -26,6 +26,12 @@ export interface LineItem {
   match_score: number | null;
 }
 
+export interface ComparedValueEntry {
+  key: string;
+  label: string;
+  value: string;
+}
+
 export interface FlagDisplay {
   title: string;
   summary: string;
@@ -33,6 +39,7 @@ export interface FlagDisplay {
   calculation: string;
   amount_text: string;
   stale: boolean;
+  values_compared?: ComparedValueEntry[];
 }
 
 export interface BillFlag {

@@ -2,19 +2,22 @@
 
 import argparse
 import json
+import tempfile
 import time
 from collections import Counter, defaultdict
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from rapidfuzz import fuzz
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
+from app.db import Base
+from app.models import CeilingPrice, Drug
 from pipeline.cli import check_bill_image
 from pipeline.extraction.extractor import ExtractedLine
 from pipeline.matching.matcher import DrugIndex, normalise_bill_drug_name
 from pipeline.ocr.engine import PreprocessMode
+from rapidfuzz import fuzz
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 
 def _align_lines(
@@ -49,6 +52,56 @@ def _align_lines(
     return aligned
 
 
+def _build_fixture_db(fixture_dir: Path, tmp_dir: Path) -> Path:
+    """Create a temporary SQLite database from a reference_subset fixture directory."""
+    db_path = tmp_dir / "fixture.sqlite"
+    engine = create_engine(f"sqlite:///{db_path.resolve()}")
+    try:
+        Base.metadata.create_all(engine)
+
+        drugs_data = json.loads((fixture_dir / "drugs.json").read_text(encoding="utf-8"))
+        ceiling_data = json.loads((fixture_dir / "ceiling_prices.json").read_text(encoding="utf-8"))
+
+        session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+        with session_factory() as session:
+            session.add_all(
+                [
+                    Drug(
+                        brand_name=row["brand_name"],
+                        composition=row.get("composition"),
+                        strength=row.get("strength"),
+                        form=row.get("form"),
+                        pack_size=row.get("pack_size"),
+                        units_per_pack=row.get("units_per_pack"),
+                        unit_type=row.get("unit_type"),
+                        mrp=Decimal(row["mrp"]) if row.get("mrp") is not None else None,
+                        manufacturer=row.get("manufacturer"),
+                        source_version=row["source_version"],
+                    )
+                    for row in drugs_data
+                ]
+            )
+            session.add_all(
+                [
+                    CeilingPrice(
+                        formulation=row["formulation"],
+                        strength=row["strength"],
+                        form=row["form"],
+                        unit=row.get("unit") or row["form"],
+                        ceiling_price=Decimal(row["ceiling_price"]),
+                        order_no=row["order_no"],
+                        effective_date=date.fromisoformat(row["effective_date"]),
+                        source_version=row["source_version"],
+                    )
+                    for row in ceiling_data
+                ]
+            )
+            session.commit()
+    finally:
+        engine.dispose()
+    return db_path
+
+
 def run_evaluation(
     bills_dir: Path,
     db_path: Path,
@@ -56,12 +109,29 @@ def run_evaluation(
     use_llm_fallback: bool = False,
     preprocess: bool = True,
     preprocess_mode: PreprocessMode | None = None,
+    bill_set: str = "ci",
+    reference_fixture: Path | None = None,
 ) -> str:
-    """Evaluate check-image on all bill_*.png files in bills_dir and write results to out_md."""
+    """Evaluate check-image on bill_*.png files in bills_dir and write md + json results."""
+    if reference_fixture is not None:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir_str:
+            fixture_db = _build_fixture_db(reference_fixture, Path(tmp_dir_str))
+            return run_evaluation(
+                bills_dir=bills_dir,
+                db_path=fixture_db,
+                out_md=out_md,
+                use_llm_fallback=use_llm_fallback,
+                preprocess=preprocess,
+                preprocess_mode=preprocess_mode,
+                bill_set=bill_set,
+                reference_fixture=None,
+            )
+
     engine = create_engine(f"sqlite:///{db_path.resolve()}")
     session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
-    bill_jsons = sorted(bills_dir.glob("bill_*.json"))
+    all_jsons = sorted(bills_dir.glob("bill_*.json"))
+    bill_jsons = all_jsons[:54] if bill_set == "ci" else all_jsons
     ext_totals: dict[str, Counter[str]] = defaultdict(Counter)
     stats: dict[str, dict[str, Counter[str]]] = defaultdict(lambda: defaultdict(Counter))
     clean_bills = 0
@@ -173,6 +243,8 @@ def run_evaluation(
                     if (f.check, f.line_no) not in planted_map:
                         total_false_alarm_flags += 1
                         stats[diff][f.check]["false_alarms"] += 1
+                        if f.severity == "overcharge":
+                            stats[diff][f.check]["false_alarms_overcharge"] += 1
                         reasons.append(f"false alarm {f.check} (line {f.line_no})")
 
             line_acc = bill_line_hits / max(1, len(gt_items))
@@ -191,10 +263,11 @@ def run_evaluation(
         (total_false_alarm_flags / total_alarm_flags * 100.0) if total_alarm_flags else 0.0
     )
 
-    mode_label = preprocess_mode or ("adaptive" if preprocess else "off")
+    mode_label = preprocess_mode or ("autocontrast" if preprocess else "off")
     md_lines = [
         "# BillGuard Image Evaluation Results",
         "",
+        f"- **Set:** {bill_set}",
         f"- **Bills evaluated:** {len(bill_jsons)}",
         f"- **Preprocessing:** {mode_label}",
         f"- **LLM fallback:** {'enabled' if use_llm_fallback else 'disabled'}",
@@ -231,15 +304,105 @@ def run_evaluation(
                 f"{c['missed']} | {c['false_alarms']} |"
             )
 
+    overcharge_checks = ("above_mrp", "arithmetic", "ceiling_price")
+    per_check_summary: dict[str, dict[str, float | int]] = {}
+    overall_tp = 0
+    overall_fp = 0
+    overall_planted = 0
+    overall_review = 0
+    overall_cv = 0
+    overall_missed = 0
+
+    for chk in overcharge_checks:
+        tp = sum(stats[d][chk]["caught"] for d in ("clean", "phone_photo", "poor_scan"))
+        fp = sum(stats[d][chk]["false_alarms_overcharge"] for d in ("clean", "phone_photo", "poor_scan"))
+        planted = sum(stats[d][chk]["planted"] for d in ("clean", "phone_photo", "poor_scan"))
+        rev = sum(stats[d][chk]["review"] for d in ("clean", "phone_photo", "poor_scan"))
+        cv = sum(stats[d][chk]["couldnt_verify"] for d in ("clean", "phone_photo", "poor_scan"))
+        missed = sum(stats[d][chk]["missed"] for d in ("clean", "phone_photo", "poor_scan"))
+        prec = (tp / (tp + fp)) if (tp + fp) > 0 else 1.0
+        rec = (tp / planted) if planted > 0 else 0.0
+        per_check_summary[chk] = {
+            "planted": planted,
+            "tp": tp,
+            "fp": fp,
+            "review": rev,
+            "couldnt_verify": cv,
+            "missed": missed,
+            "precision": round(prec, 4),
+            "recall": round(rec, 4),
+        }
+        overall_tp += tp
+        overall_fp += fp
+        overall_planted += planted
+        overall_review += rev
+        overall_cv += cv
+        overall_missed += missed
+
+    overall_precision = (overall_tp / (overall_tp + overall_fp)) if (overall_tp + overall_fp) > 0 else 1.0
+    overall_recall = (overall_tp / overall_planted) if overall_planted > 0 else 0.0
+
+    md_lines.extend(
+        [
+            "",
+            "## Per-Check Precision & Recall (Overcharge Flags)",
+            "",
+            "| Check | Planted | TP | FP | Precision | Recall | Review | CouldntVerify | Missed |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for chk in overcharge_checks:
+        row = per_check_summary[chk]
+        md_lines.append(
+            f"| {chk} | {row['planted']} | {row['tp']} | {row['fp']} | "
+            f"{row['precision']:.3f} | {row['recall']:.3f} | {row['review']} | "
+            f"{row['couldnt_verify']} | {row['missed']} |"
+        )
+    md_lines.append(
+        f"| **overall** | {overall_planted} | {overall_tp} | {overall_fp} | "
+        f"**{overall_precision:.3f}** | **{overall_recall:.3f}** | {overall_review} | "
+        f"{overall_cv} | {overall_missed} |"
+    )
+
     bill_scores.sort(key=lambda x: x[0])
     md_lines.extend(["", "## 3 Worst-Performing Bills", ""])
     for _, fname, diff, reasons in bill_scores[:3]:
         reason_str = "; ".join(reasons) if reasons else "all lines and checks passed"
         md_lines.append(f"- **{fname}** ({diff}): {reason_str}")
 
+    md_lines.extend(
+        [
+            "",
+            "## Why ceiling_price recall is 0",
+            "",
+            ("The loaded NPPA ceiling price list is dated `2020-09-30` (`nppa-dpco-2020-09`). "
+            "By design (Principle 3: uncertain means couldn't verify / review, never an accusation), "
+            "any ceiling-price reference older than `MAX_REFERENCE_AGE_DAYS = 400` relative to the "
+            "bill date (`2026-11-*`) is downgraded to `review` with no rupee amount instead of an "
+            "`overcharge` flag."),
+        ]
+    )
+
     report = "\n".join(md_lines) + "\n"
     out_md.parent.mkdir(parents=True, exist_ok=True)
     out_md.write_text(report, encoding="utf-8")
+
+    json_payload = {
+        "set": bill_set,
+        "bills_evaluated": len(bill_jsons),
+        "preprocessing": mode_label,
+        "llm_fallback": use_llm_fallback,
+        "avg_seconds_per_bill": round(avg_sec, 3),
+        "extraction_correct_lines": total_ok_lines,
+        "extraction_total_lines": total_gt_lines,
+        "extraction_accuracy": round(ext_pct / 100.0, 4),
+        "clean_bill_false_alarm_bills": clean_false_alarm_bills,
+        "clean_bills": clean_bills,
+        "overall_overcharge_precision": round(overall_precision, 4),
+        "overall_overcharge_recall": round(overall_recall, 4),
+        "per_check": per_check_summary,
+    }
+    out_md.with_suffix(".json").write_text(json.dumps(json_payload, indent=2), encoding="utf-8")
     return report
 
 
@@ -256,6 +419,18 @@ def main() -> None:
         choices=["off", "upscale", "autocontrast", "adaptive"],
         default=None,
     )
+    parser.add_argument(
+        "--set",
+        dest="bill_set",
+        choices=["ci", "full"],
+        default="ci",
+    )
+    parser.add_argument(
+        "--reference-fixture",
+        type=Path,
+        default=None,
+        help="Path to reference_subset fixture directory",
+    )
     args = parser.parse_args()
     print(
         run_evaluation(
@@ -265,6 +440,8 @@ def main() -> None:
             use_llm_fallback=args.llm_fallback,
             preprocess=not args.no_preprocess,
             preprocess_mode=args.preprocess_mode,
+            bill_set=args.bill_set,
+            reference_fixture=args.reference_fixture,
         )
     )
 

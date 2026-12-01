@@ -35,6 +35,20 @@ const MONEY_KEYS = new Set([
   "possible_saving",
 ]);
 
+const COMPARED_LABELS: Record<string, string> = {
+  mrp: "MRP",
+  qty: "Qty",
+  unit_price: "Unit price",
+  ceiling_price: "Ceiling price",
+  gst_rate: "GST rate",
+};
+
+function formatComparedLabel(key: string): string {
+  if (COMPARED_LABELS[key]) return COMPARED_LABELS[key];
+  const spaced = key.replace(/_/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 function formatMoney(value: string | null | undefined): string {
   if (value === null || value === undefined || value === "") {
     return "—";
@@ -117,6 +131,16 @@ function EvidencePanel({
         (flag.amount !== null ? formatMoney(flag.amount) : "Not counted"));
   const stale = isStaleFlag(flag);
 
+  const comparedEntries =
+    flag.display?.values_compared ??
+    (vc
+      ? Object.entries(vc).map(([key, val]) => ({
+          key,
+          label: formatComparedLabel(key),
+          value: formatComparedValue(key, val),
+        }))
+      : []);
+
   return (
     <div className="evidence-panel" role="region" aria-label={`Evidence for ${title}`}>
       {stale && (
@@ -151,14 +175,14 @@ function EvidencePanel({
         </div>
       </dl>
 
-      {vc && Object.keys(vc).length > 0 && (
+      {comparedEntries.length > 0 && (
         <div className="compared-values">
           <div className="compared-heading">Values compared</div>
           <dl className="evidence-list">
-            {Object.entries(vc).map(([key, val]) => (
-              <div key={key} className="evidence-pair">
-                <dt>{key.replace(/_/g, " ")}</dt>
-                <dd>{formatComparedValue(key, val)}</dd>
+            {comparedEntries.map((entry) => (
+              <div key={entry.key} className="evidence-pair">
+                <dt>{entry.label}</dt>
+                <dd>{entry.value}</dd>
               </div>
             ))}
           </dl>

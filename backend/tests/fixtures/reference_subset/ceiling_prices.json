@@ -1,0 +1,92 @@
+[
+  {
+    "formulation": "acyclovir 400 mg",
+    "strength": "400 mg",
+    "form": "tablet",
+    "unit": "1 Tablet",
+    "ceiling_price": "12.27",
+    "order_no": "DPCO 2013 (Updated 30.09.2020)",
+    "effective_date": "2020-09-30",
+    "source_version": "nppa-dpco-2020-09"
+  },
+  {
+    "formulation": "amlodipine 10 mg",
+    "strength": "10 mg",
+    "form": "tablet",
+    "unit": "1 Tablet",
+    "ceiling_price": "5.05",
+    "order_no": "DPCO 2013 (Updated 30.09.2020)",
+    "effective_date": "2020-09-30",
+    "source_version": "nppa-dpco-2020-09"
+  },
+  {
+    "formulation": "amlodipine 5 mg",
+    "strength": "5 mg",
+    "form": "tablet",
+    "unit": "1 Tablet",
+    "ceiling_price": "2.6",
+    "order_no": "DPCO 2013 (Updated 30.09.2020)",
+    "effective_date": "2020-09-30",
+    "source_version": "nppa-dpco-2020-09"
+  },
+  {
+    "formulation": "atorvastatin 10 mg",
+    "strength": "10 mg",
+    "form": "tablet",
+    "unit": "1 Tablet",
+    "ceiling_price": "5.47",
+    "order_no": "DPCO 2013 (Updated 30.09.2020)",
+    "effective_date": "2020-09-30",
+    "source_version": "nppa-dpco-2020-09"
+  },
+  {
+    "formulation": "atorvastatin 20 mg",
+    "strength": "20 mg",
+    "form": "tablet",
+    "unit": "1 Tablet",
+    "ceiling_price": "13.25",
+    "order_no": "DPCO 2013 (Updated 30.09.2020)",
+    "effective_date": "2020-09-30",
+    "source_version": "nppa-dpco-2020-09"
+  },
+  {
+    "formulation": "azathioprine 50 mg",
+    "strength": "50 mg",
+    "form": "tablet",
+    "unit": "1 Tablet",
+    "ceiling_price": "10.12",
+    "order_no": "DPCO 2013 (Updated 30.09.2020)",
+    "effective_date": "2020-09-30",
+    "source_version": "nppa-dpco-2020-09"
+  },
+  {
+    "formulation": "azithromycin 250 mg",
+    "strength": "250 mg",
+    "form": "tablet",
+    "unit": "1 Tablet",
+    "ceiling_price": "10.52",
+    "order_no": "DPCO 2013 (Updated 30.09.2020)",
+    "effective_date": "2020-09-30",
+    "source_version": "nppa-dpco-2020-09"
+  },
+  {
+    "formulation": "azithromycin 500 mg",
+    "strength": "500 mg",
+    "form": "tablet",
+    "unit": "1 Tablet",
+    "ceiling_price": "21.23",
+    "order_no": "DPCO 2013 (Updated 30.09.2020)",
+    "effective_date": "2020-09-30",
+    "source_version": "nppa-dpco-2020-09"
+  },
+  {
+    "formulation": "glimepiride 1 mg",
+    "strength": "1 mg",
+    "form": "tablet",
+    "unit": "1 Tablet",
+    "ceiling_price": "3.58",
+    "order_no": "DPCO 2013 (Updated 30.09.2020)",
+    "effective_date": "2020-09-30",
+    "source_version": "nppa-dpco-2020-09"
+  }
+]

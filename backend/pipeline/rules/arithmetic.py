@@ -1,5 +1,6 @@
 """Arithmetic check: line-item multiplication and bill-total summation."""
 
+from dataclasses import replace
 from decimal import Decimal
 
 from pipeline.rules._helpers import build_evidence, check_ocr_confidence, round_money
@@ -13,7 +14,13 @@ def check_arithmetic(context: BillContext) -> list[Flag]:
     any_low_ocr = False
 
     for item in context.items:
-        low_ocr = check_ocr_confidence("arithmetic", item)
+        arith_conf = (
+            item.number_confidence if item.number_confidence is not None else item.ocr_confidence
+        )
+        item_for_conf = (
+            item if arith_conf == item.ocr_confidence else replace(item, ocr_confidence=arith_conf)
+        )
+        low_ocr = check_ocr_confidence("arithmetic", item_for_conf)
         if low_ocr is not None:
             any_low_ocr = True
             flags.append(low_ocr)
@@ -22,6 +29,45 @@ def check_arithmetic(context: BillContext) -> list[Flag]:
         expected = item.qty * item.unit_price
         diff = item.amount - expected
         if diff > ARITHMETIC_TOLERANCE:
+            # Guard against OCR-truncated unit_price (e.g. 171.20 -> 1.20) when leading digits drop.
+            implied_rate = (item.amount / item.qty).quantize(Decimal("0.01")) if item.qty > 0 else Decimal(0)
+            ocr_digit_drop = (
+                item.unit_price > 0
+                and implied_rate > item.unit_price * Decimal(10)
+                and str(implied_rate).endswith(str(item.unit_price.quantize(Decimal("0.01"))))
+            )
+            if ocr_digit_drop or (
+                item.mrp is not None
+                and item.mrp > 0
+                and item.qty > 0
+                and item.unit_price < item.mrp * Decimal("0.25")
+                and abs((item.amount / item.qty) - item.mrp) <= item.mrp * Decimal("0.30")
+            ):
+                flags.append(
+                    Flag(
+                        check="arithmetic",
+                        severity="couldnt_verify",
+                        line_no=item.line_no,
+                        amount=None,
+                        evidence=build_evidence(
+                            bill_line_text=item.raw_text,
+                            rule="arithmetic",
+                            values_compared={
+                                "qty": str(item.qty),
+                                "unit_price": str(item.unit_price),
+                                "amount": str(item.amount),
+                                "mrp": str(item.mrp),
+                            },
+                            formula="unit_price < 0.25 * mrp and amount / qty ~= mrp",
+                        ),
+                        message=(
+                            f"Line {item.line_no}: unit price {item.unit_price} appears truncated "
+                            "relative to MRP and line amount; could not verify."
+                        ),
+                    )
+                )
+                continue
+
             rounded_diff = round_money(diff)
             flags.append(
                 Flag(

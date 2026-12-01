@@ -4,7 +4,7 @@
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
-<!-- CI badge: added when GitHub Actions is set up (Phase 4) -->
+[![CI](https://github.com/praneeth-hari/BillGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/praneeth-hari/BillGuard/actions/workflows/ci.yml)
 
 ## Why
 
@@ -102,22 +102,30 @@ All money is `Decimal`, rounded half-up to 2 places. The total possible overchar
 
 ## Results so far
 
-Evaluated on **54 synthetic bill images** from [`eval/generator`](eval/generator) (6 error scenarios × 3 image qualities × 3 seeds), with image preprocessing on and the LLM fallback off. Full report: [`eval/results/latest.md`](eval/results/latest.md).
+Evaluated on **108 synthetic bill images** (`full` set: 6 scenarios × 3 image qualities × 6 seeds, including 10-line clean bills and mixed pharmacy + hospital-service bills) from [`eval/generator`](eval/generator), with `autocontrast` preprocessing on and the LLM fallback off. Full report: [`eval/results/latest.md`](eval/results/latest.md).
 
 | Image quality | Lines read correctly |
 |---|---:|
-| Clean | 50 / 57 (87.7%) |
-| Phone photo | 48 / 57 (84.2%) |
-| Poor scan | 25 / 57 (43.9%) |
-| **Overall** | **123 / 171 (71.9%)** |
+| Clean | 105 / 122 (86.1%) |
+| Phone photo | 100 / 122 (82.0%) |
+| Poor scan | 52 / 122 (42.6%) |
+| **Overall** | **257 / 366 (70.2%)** |
+
+| Check (overcharge flags) | Planted | Precision | Recall | Review | Couldn't verify |
+|---|---:|---:|---:|---:|---:|
+| `above_mrp` | 18 | 1.000 | 0.611 | 3 | 4 |
+| `arithmetic` | 36 | 1.000 | 0.639 | 0 | 5 |
+| `ceiling_price` | 18 | 1.000 | 0.000 | 14 | 3 |
+| **Overall** | **72** | **1.000** | **0.472** | **17** | **12** |
 
 | Safety metric | Result |
 |---|---:|
-| False alarms on clean bills | **0 / 9 (0%)** |
-| Average time per bill | 4.9 s |
-| Backend tests | 77 passing |
+| False alarms on clean bills | **0 / 12 (0.0%)** |
+| Overall false alarms | **0 / 50 (0.0%)** |
+| Average time per bill | 4.56 s |
+| Backend / Frontend tests | 87 / 5 passing |
 
-Known gaps: poor scans are still hard to read; ceiling-price errors show as "review" because the NPPA list in use is dated 2020 (see Data sources).
+Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources). Poor scans remain harder to read (`42.6%`).
 
 ## Tech stack
 

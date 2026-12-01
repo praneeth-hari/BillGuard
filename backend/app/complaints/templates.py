@@ -35,11 +35,18 @@ class ComplaintContext:
 def _fmt_rs(value: Decimal | None) -> str | None:
     if value is None:
         return None
-    return f"Rs. {value.quantize(Decimal('0.01'))}"
+    return f"₹{value.quantize(Decimal('0.01'))}"
 
 
 def _entry_label(entry: OverchargeEntry) -> str:
     return entry.label or get_check_label(entry.check)
+
+
+def _ensure_period(text: str) -> str:
+    stripped = text.strip()
+    if not stripped:
+        return ""
+    return stripped if stripped.endswith((".", "!", "?")) else f"{stripped}."
 
 
 def _format_overcharge_line_en(entry: OverchargeEntry) -> str:
@@ -47,14 +54,18 @@ def _format_overcharge_line_en(entry: OverchargeEntry) -> str:
     amt = _fmt_rs(entry.amount)
     details: list[str] = []
     if entry.summary:
-        details.append(entry.summary)
+        details.append(_ensure_period(entry.summary))
     if entry.reference:
-        details.append(f"Reference: {entry.reference}")
+        details.append(_ensure_period(f"Reference: {entry.reference}"))
     if entry.calculation:
-        details.append(f"Calculation: {entry.calculation}")
+        details.append(_ensure_period(f"Calculation: {entry.calculation}"))
     elif amt is not None:
-        details.append(f"Excess amount: {amt}")
-    joined = " ".join(details) if details else (f"Excess amount: {amt}" if amt else "Possible billing discrepancy.")
+        details.append(_ensure_period(f"Excess amount: {amt}"))
+    joined = (
+        " ".join(details)
+        if details
+        else (_ensure_period(f"Excess amount: {amt}") if amt else "Possible billing discrepancy.")
+    )
     return f"- {entry.item_name} — {label}: {joined}"
 
 

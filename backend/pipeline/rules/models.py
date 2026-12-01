@@ -33,7 +33,8 @@ class LineItem:
     batch: str | None
     item_date: date | None
     ocr_confidence: float
-    match: DrugMatch | None
+    match: DrugMatch | None = None
+    number_confidence: float | None = None
 
 
 @dataclass(frozen=True)

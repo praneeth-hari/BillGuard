@@ -177,6 +177,11 @@ def match_bill_data(
                 batch=batch,
                 item_date=item_date,
                 ocr_confidence=ocr_conf,
+                number_confidence=(
+                    float(raw["number_confidence"])
+                    if raw.get("number_confidence") is not None
+                    else None
+                ),
                 match=drug_match,
             )
         )
@@ -334,6 +339,7 @@ def extraction_to_bill_dict(extraction: ExtractionResult) -> dict[str, Any]:
                 if item.source != "llm" and abs(item.amount - (item.qty * item.unit_price)) > Decimal(1)
                 else item.ocr_confidence
             ),
+            "number_confidence": item.number_confidence,
             "recovered_field": item.recovered_field,
         }
         for item in extraction.items

@@ -18,6 +18,12 @@ _SHOPS = [
     ("SAMPLE - Banyan Health Store (Demo)", "19 FC Road, Pune, Maharashtra 411004"),
 ]
 _DIFFICULTIES = ("clean", "phone_photo", "poor_scan")
+_HOSPITAL_SERVICES = [
+    ("Room Charges - General Ward", Decimal("1500.00")),
+    ("Doctor Consultation Fee", Decimal("500.00")),
+    ("Nursing Care Charges", Decimal("350.00")),
+    ("Diagnostic Lab Panel", Decimal("850.00")),
+]
 
 
 @dataclass(frozen=True)
@@ -181,7 +187,16 @@ def generate_bills(
         shop_name, shop_address = _SHOPS[(i - 1) % len(_SHOPS)]
         bill_date = f"2026-11-{(i % 28) + 1:02d}"
 
-        chosen_no_ceil = rng.sample(no_ceil_drugs, k=3)
+        # Extra clean scenarios in the extended (55..108) half of the full set
+        effective_scenario = scenario
+        if i > 54 and scenario == "clean":
+            if i <= 72:
+                effective_scenario = "clean_long"
+            elif i <= 90:
+                effective_scenario = "mixed_services"
+
+        sample_k = 10 if effective_scenario == "clean_long" else (2 if effective_scenario == "mixed_services" else 3)
+        chosen_no_ceil = rng.sample(no_ceil_drugs, k=sample_k)
         items: list[dict[str, Any]] = []
         planted: list[dict[str, Any]] = []
 
@@ -201,6 +216,20 @@ def generate_bills(
                     "date": bill_date,
                 }
             )
+
+        if effective_scenario == "mixed_services":
+            for s_idx, (svc_name, svc_rate) in enumerate(_HOSPITAL_SERVICES[:2], start=len(items) + 1):
+                items.append(
+                    {
+                        "name": svc_name,
+                        "qty": 1,
+                        "unit_price": str(svc_rate),
+                        "amount": str(svc_rate),
+                        "batch": f"SVC{i:02d}{s_idx}",
+                        "expiry": "12/2027",
+                        "date": bill_date,
+                    }
+                )
 
         if scenario == "above_mrp":
             target = chosen_no_ceil[0]
@@ -283,7 +312,7 @@ def generate_bills(
             "shop_name": shop_name,
             "shop_address": shop_address,
             "difficulty": difficulty,
-            "scenario": scenario,
+            "scenario": effective_scenario,
             "gst_rate": gst_rate,
             "subtotal": str(_round2(subtotal)),
             "tax_total": str(tax_total),

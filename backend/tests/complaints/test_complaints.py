@@ -195,13 +195,16 @@ def test_complaint_en_hi_te_contain_overcharge_and_exclude_review_accusation(
         assert data["language"] == lang
         body = data["body"]
 
-        # Exact overcharge facts present
+        # Exact overcharge facts present with consistent ₹ formatting (no "Rs.")
         assert "Dolo 650mg" in body
         assert "Charged above MRP" in body
-        assert "45.00" in body
-        assert "30.00" in body
-        assert "15.00" in body
-        assert "200.00" in body
+        assert "₹45.00" in body
+        assert "₹30.00" in body
+        assert "₹15.00" in body
+        assert "₹200.00" in body
+        assert "Rs." not in body
+        if lang == "en":
+            assert "Reference: MRP printed on bill. Calculation: " in body
 
         # Raw check codes must never appear in complaint text
         for raw_code in ("above_mrp", "ceiling_price", "arithmetic", "duplicate", "generic_saving"):
@@ -300,8 +303,8 @@ def test_english_llm_polish_accepts_valid_rephrase_and_rejects_bad_edits() -> No
         "CC: [Hospital / Pharmacy Administrator]\n"
         "Bill Number: [Bill number]\n\n"
         "Dear Sir/Madam,\n"
-        "Please review Bill [Bill number] (total billed: Rs. 200.00). "
-        "Total possible overcharge is Rs. 15.00: Dolo 650mg was billed at ₹45.00 vs MRP ₹30.00 "
+        "Please review Bill [Bill number] (total billed: ₹200.00). "
+        "Total possible overcharge is ₹15.00: Dolo 650mg was billed at ₹45.00 vs MRP ₹30.00 "
         "((₹45.00 − ₹30.00) × 1 = ₹15.00).\n"
         "If unresolved, I may contact NPPA or Pharma Jan Samadhan.\n"
         "Sincerely,\n[Your name]\n"

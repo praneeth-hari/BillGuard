@@ -49,6 +49,7 @@ class ExtractedLine:
     unit_price: Decimal
     amount: Decimal
     ocr_confidence: float
+    number_confidence: float | None = None
     recovered_field: str | None = None
     source: str = "rules"
 
@@ -190,14 +191,27 @@ def _recover_three_numbers(
     return None
 
 
+def _tokens_with_confidence(row: OcrRow) -> list[tuple[str, float]]:
+    """Split row text into sub-tokens while preserving each token's source OcrBox confidence."""
+    if not row.boxes:
+        return [(tok, row.confidence) for tok in _split_glued_tokens(row.text.split())]
+    pairs: list[tuple[str, float]] = []
+    for box in row.boxes:
+        for sub in _split_glued_tokens(box.text.split()):
+            pairs.append((sub, float(box.confidence)))
+    return pairs
+
+
 def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
-    tokens = _split_glued_tokens(row.text.split())
+    token_pairs = _tokens_with_confidence(row)
+    tokens = [tok for tok, _ in token_pairs]
     if len(tokens) < 4:
         return None
 
     t_qty = parse_ocr_number(tokens[-3])
     t_rate = parse_ocr_number(tokens[-2])
     t_amt = parse_ocr_number(tokens[-1])
+    num_conf = min(token_pairs[-3][1], token_pairs[-2][1], token_pairs[-1][1])
 
     recovered = _recover_three_numbers(t_qty, t_rate, t_amt)
     if recovered is None:
@@ -218,6 +232,9 @@ def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
         expiry = left_tokens[-1]
         left_tokens = left_tokens[:-1]
 
+    # If an expiry token still sits inside left_tokens, a numeric column was split by OCR.
+    split_numeric_after_expiry = any(_EXPIRY_RE.match(tok) for tok in left_tokens)
+
     batch: str | None = None
     if (
         len(left_tokens) >= 2
@@ -237,6 +254,9 @@ def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
         return None
 
     conf = min(b.confidence for b in row.boxes) if row.boxes else row.confidence
+    effective_num_conf = (
+        0.0 if (recovered_field is not None or split_numeric_after_expiry) else num_conf
+    )
     if recovered_field is not None:
         conf = max(0.0, round(conf - 0.10, 4))
 
@@ -250,6 +270,7 @@ def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
         unit_price=unit_price,
         amount=amount,
         ocr_confidence=conf,
+        number_confidence=effective_num_conf,
         recovered_field=recovered_field,
     )
 

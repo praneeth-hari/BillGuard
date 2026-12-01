@@ -26,6 +26,11 @@ def test_build_flag_display_for_all_five_checks() -> None:
     assert above["calculation"] == "(₹70.98 − ₹55.98) × 2 = ₹30.00"
     assert above["amount_text"] == "₹30.00"
     assert above["stale"] is False
+    assert above["values_compared"] == [
+        {"key": "unit_price", "label": "Unit price", "value": "₹70.98"},
+        {"key": "mrp", "label": "MRP", "value": "₹55.98"},
+        {"key": "qty", "label": "Qty", "value": "2"},
+    ]
 
     # 2. ceiling_price (stale and active)
     stale_ceiling = build_flag_display(

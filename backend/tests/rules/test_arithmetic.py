@@ -208,3 +208,63 @@ def test_arithmetic_low_ocr_returns_couldnt_verify() -> None:
     assert flags[0].severity == "couldnt_verify"
     assert flags[0].amount is None
     assert flags[0].line_no == 1
+
+
+def test_arithmetic_uses_per_number_confidence_over_row_confidence() -> None:
+    """Arithmetic check uses number_confidence >= 0.80 even if row ocr_confidence < 0.80."""
+    item_ok_nums = LineItem(
+        line_no=1,
+        raw_text="Dolo 650 x2 @ 30.00 = 80.00",
+        name="Dolo 650",
+        qty=Decimal(2),
+        unit_price=Decimal("30.00"),
+        amount=Decimal("80.00"),
+        mrp=None,
+        batch=None,
+        item_date=None,
+        ocr_confidence=0.65,
+        number_confidence=0.92,
+    )
+    flags = check_arithmetic(BillContext(bill_total=None, gst_rate=Decimal("0.05"), items=[item_ok_nums]))
+    assert len(flags) == 1
+    assert flags[0].severity == "overcharge"
+    assert flags[0].amount == Decimal("20.00")
+
+    item_low_nums = LineItem(
+        line_no=1,
+        raw_text="Dolo 650 x2 @ 30.00 = 80.00",
+        name="Dolo 650",
+        qty=Decimal(2),
+        unit_price=Decimal("30.00"),
+        amount=Decimal("80.00"),
+        mrp=None,
+        batch=None,
+        item_date=None,
+        ocr_confidence=0.95,
+        number_confidence=0.72,
+    )
+    flags_low = check_arithmetic(BillContext(bill_total=None, gst_rate=Decimal("0.05"), items=[item_low_nums]))
+    assert len(flags_low) == 1
+    assert flags_low[0].severity == "couldnt_verify"
+    assert flags_low[0].amount is None
+
+
+def test_arithmetic_returns_couldnt_verify_when_unit_price_appears_ocr_truncated() -> None:
+    """Truncated unit_price (e.g. 171.20 -> 1.20) when amount/qty matches MRP yields couldnt_verify."""
+    item = LineItem(
+        line_no=1,
+        raw_text="Asomex 5 Tablet 2 1.20 342.40",
+        name="Asomex 5 Tablet",
+        qty=Decimal(2),
+        unit_price=Decimal("1.20"),
+        amount=Decimal("342.40"),
+        mrp=Decimal("190.22"),
+        batch=None,
+        item_date=None,
+        ocr_confidence=0.99,
+        number_confidence=0.99,
+    )
+    flags = check_arithmetic(BillContext(bill_total=None, gst_rate=Decimal("0.05"), items=[item]))
+    assert len(flags) == 1
+    assert flags[0].severity == "couldnt_verify"
+    assert flags[0].amount is None

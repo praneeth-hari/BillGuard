@@ -14,6 +14,85 @@ CHECK_LABELS: dict[str, str] = {
     "generic_saving": "Cheaper generic available",
 }
 
+VALUES_COMPARED_LABELS: dict[str, str] = {
+    "mrp": "MRP",
+    "qty": "Qty",
+    "unit_price": "Unit price",
+    "ceiling_price": "Ceiling price",
+    "gst_rate": "GST rate",
+    "allowed_unit_price": "Allowed unit price",
+    "expected_amount": "Expected amount",
+    "billed_amount": "Billed amount",
+    "difference": "Difference",
+    "tolerance": "Tolerance",
+    "bill_total": "Bill total",
+    "sum_of_line_amounts": "Sum of line amounts",
+    "tax_total": "Tax total",
+    "discount_total": "Discount total",
+    "expected_total": "Expected total",
+    "subtotal": "Subtotal",
+    "billed_unit_price": "Billed unit price",
+    "generic_unit_price": "Generic unit price",
+    "possible_saving": "Possible saving",
+    "ocr_confidence": "OCR confidence",
+    "ocr_threshold": "OCR threshold",
+    "match_score": "Match score",
+    "threshold": "Match threshold",
+    "effective_date": "Effective date",
+    "as_of": "Bill date",
+    "age_days": "Age (days)",
+    "max_age_days": "Max age (days)",
+    "first_line_no": "First line no.",
+    "duplicate_line_no": "Duplicate line no.",
+    "item_date": "Item date",
+    "batch": "Batch",
+    "first_batch": "First batch",
+    "item_key": "Item key",
+    "has_unparsed_rows": "Has unparsed rows",
+}
+
+_MONEY_COMPARE_KEYS: frozenset[str] = frozenset(
+    {
+        "unit_price",
+        "mrp",
+        "ceiling_price",
+        "allowed_unit_price",
+        "expected_amount",
+        "billed_amount",
+        "difference",
+        "tolerance",
+        "bill_total",
+        "sum_of_line_amounts",
+        "tax_total",
+        "discount_total",
+        "expected_total",
+        "subtotal",
+        "billed_unit_price",
+        "generic_unit_price",
+        "possible_saving",
+    }
+)
+
+
+def format_compared_label(key: str) -> str:
+    """Return proper-case human label (with acronyms in capitals) for values_compared keys."""
+    return VALUES_COMPARED_LABELS.get(key, key.replace("_", " ").capitalize())
+
+
+def format_compared_entries(values_compared: dict[str, Any]) -> list[dict[str, str]]:
+    """Convert raw values_compared dict into ordered {label, value} entries."""
+    entries: list[dict[str, str]] = []
+    for key, val in values_compared.items():
+        label = format_compared_label(key)
+        if val is None:
+            formatted = "—"
+        elif key in _MONEY_COMPARE_KEYS:
+            formatted = _fmt_rs(val) or str(val)
+        else:
+            formatted = str(val)
+        entries.append({"key": key, "label": label, "value": formatted})
+    return entries
+
 
 def get_check_label(check: str) -> str:
     """Return the plain-language label for a rule check code."""
@@ -104,6 +183,7 @@ def build_flag_display(
     vc: dict[str, Any] = ev.get("values_compared") if isinstance(ev.get("values_compared"), dict) else {}
     title = get_check_label(check)
     stale = is_stale_reference(ev)
+    compared_entries = format_compared_entries(vc)
 
     amount_text = (
         "Not counted"
@@ -122,6 +202,7 @@ def build_flag_display(
             "calculation": calculation,
             "amount_text": "Not counted",
             "stale": stale,
+            "values_compared": compared_entries,
         }
 
     if check == "above_mrp":
@@ -155,6 +236,7 @@ def build_flag_display(
             "calculation": calculation,
             "amount_text": amount_text,
             "stale": stale,
+            "values_compared": compared_entries,
         }
 
     if check == "ceiling_price":
@@ -190,6 +272,7 @@ def build_flag_display(
             "calculation": calculation,
             "amount_text": amount_text,
             "stale": stale,
+            "values_compared": compared_entries,
         }
 
     if check == "arithmetic":
@@ -227,6 +310,7 @@ def build_flag_display(
             "calculation": calculation,
             "amount_text": amount_text,
             "stale": stale,
+            "values_compared": compared_entries,
         }
 
     if check == "duplicate":
@@ -245,6 +329,7 @@ def build_flag_display(
             "calculation": "Not counted (needs manual review)",
             "amount_text": "Not counted",
             "stale": stale,
+            "values_compared": compared_entries,
         }
 
     if check == "generic_saving":
@@ -271,6 +356,7 @@ def build_flag_display(
             "calculation": calculation,
             "amount_text": saving or "Not counted",
             "stale": stale,
+            "values_compared": compared_entries,
         }
 
     return {
@@ -280,6 +366,7 @@ def build_flag_display(
         "calculation": amount_text,
         "amount_text": amount_text,
         "stale": stale,
+        "values_compared": compared_entries,
     }
 
 

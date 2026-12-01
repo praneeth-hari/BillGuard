@@ -1,25 +1,75 @@
 """Verify CLI check-image and evaluation pipeline produce identical flags."""
 
+import json
 import subprocess
 import sys
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.db import Base
+from app.models import CeilingPrice, Drug
 from pipeline.cli import check_bill_image
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
-DB_PATH = ROOT_DIR / "backend" / "data" / "raw" / "dev.sqlite"
+FIXTURE_DIR = ROOT_DIR / "backend" / "tests" / "fixtures" / "reference_subset"
 SAMPLES_DIR = ROOT_DIR / "eval" / "sample_bills"
 
 
-def test_cli_and_eval_give_identical_flags_on_committed_bills() -> None:
-    """check-image CLI and check_bill_image produce identical flags on bill_004 and bill_002."""
-    if not DB_PATH.exists():
-        return
+def _build_fixture_sqlite(db_path: Path) -> None:
+    engine = create_engine(f"sqlite:///{db_path.resolve()}")
+    try:
+        Base.metadata.create_all(engine)
+        drugs_data = json.loads((FIXTURE_DIR / "drugs.json").read_text(encoding="utf-8"))
+        ceiling_data = json.loads((FIXTURE_DIR / "ceiling_prices.json").read_text(encoding="utf-8"))
+        session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+        with session_factory() as session:
+            session.add_all(
+                [
+                    Drug(
+                        brand_name=row["brand_name"],
+                        composition=row.get("composition"),
+                        strength=row.get("strength"),
+                        form=row.get("form"),
+                        pack_size=row.get("pack_size"),
+                        units_per_pack=row.get("units_per_pack"),
+                        unit_type=row.get("unit_type"),
+                        mrp=Decimal(row["mrp"]) if row.get("mrp") is not None else None,
+                        manufacturer=row.get("manufacturer"),
+                        source_version=row["source_version"],
+                    )
+                    for row in drugs_data
+                ]
+            )
+            session.add_all(
+                [
+                    CeilingPrice(
+                        formulation=row["formulation"],
+                        strength=row["strength"],
+                        form=row["form"],
+                        unit=row.get("unit") or row["form"],
+                        ceiling_price=Decimal(row["ceiling_price"]),
+                        order_no=row["order_no"],
+                        effective_date=date.fromisoformat(row["effective_date"]),
+                        source_version=row["source_version"],
+                    )
+                    for row in ceiling_data
+                ]
+            )
+            session.commit()
+    finally:
+        engine.dispose()
 
-    engine = create_engine(f"sqlite:///{DB_PATH.resolve()}")
+
+def test_cli_and_eval_give_identical_flags_on_committed_bills(tmp_path: Path) -> None:
+    """check-image CLI and check_bill_image produce identical flags on bill_004 and bill_002."""
+    db_path = tmp_path / "fixture.sqlite"
+    _build_fixture_sqlite(db_path)
+
+    engine = create_engine(f"sqlite:///{db_path.resolve()}")
     session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
     for fname in ("bill_004.png", "bill_002.png"):
@@ -35,7 +85,7 @@ def test_cli_and_eval_give_identical_flags_on_committed_bills() -> None:
                 "check-image",
                 str(img_path),
                 "--db",
-                str(DB_PATH),
+                str(db_path),
             ],
             cwd=str(ROOT_DIR / "backend"),
             capture_output=True,

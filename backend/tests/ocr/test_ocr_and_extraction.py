@@ -157,3 +157,39 @@ def test_parse_footer_handles_gst_ocr_confusion_gsy() -> None:
     assert footer.tax_total == Decimal("55.40")
     assert footer.gst_rate == Decimal("0.05")
     assert footer.bill_total == Decimal("1163.44")
+
+
+def test_extract_computes_token_level_number_confidence() -> None:
+    """Numeric tokens keep their own OcrBox confidence even when drug name box is blurry."""
+    row = OcrRow(
+        page=1,
+        y_center=100,
+        boxes=[
+            OcrBox(text="Dolo 650", bbox=[[0, 0]], confidence=0.60, x_min=0, x_max=50, y_center=100, height=10),
+            OcrBox(text="2", bbox=[[60, 0]], confidence=0.95, x_min=60, x_max=70, y_center=100, height=10),
+            OcrBox(text="30.00", bbox=[[80, 0]], confidence=0.92, x_min=80, x_max=110, y_center=100, height=10),
+            OcrBox(text="80.00", bbox=[[120, 0]], confidence=0.96, x_min=120, x_max=150, y_center=100, height=10),
+        ],
+        text="Dolo 650 2 30.00 80.00",
+        confidence=0.85,
+    )
+    header = OcrRow(page=1, y_center=50, boxes=[], text="Item Qty Rate Amount", confidence=0.99)
+    res = extract_bill_from_ocr([header, row])
+    assert len(res.items) == 1
+    assert res.items[0].ocr_confidence == 0.60
+    assert res.items[0].number_confidence == 0.92
+
+
+def test_extract_zeros_number_confidence_when_numeric_split_after_expiry() -> None:
+    """Extra numeric tokens after expiry (e.g. split 151.55 -> 5 51.55) yield number_confidence=0."""
+    header = OcrRow(page=1, y_center=50, boxes=[], text="Item Qty Rate Amount", confidence=0.99)
+    row = OcrRow(
+        page=1,
+        y_center=100,
+        boxes=[],
+        text="2 Amaryl B42902 12/2027 3 5 51.55 454.65",
+        confidence=0.98,
+    )
+    res = extract_bill_from_ocr([header, row])
+    assert len(res.items) == 1
+    assert res.items[0].number_confidence == 0.0

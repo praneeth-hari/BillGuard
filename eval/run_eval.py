@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from app.db import Base
-from app.models import CeilingPrice, Drug
+from app.models import CeilingPrice, Drug, Generic
 from pipeline.cli import check_bill_image
 from pipeline.extraction.extractor import ExtractedLine
 from pipeline.matching.matcher import DrugIndex, normalise_bill_drug_name
@@ -96,6 +96,30 @@ def _build_fixture_db(fixture_dir: Path, tmp_dir: Path) -> Path:
                     for row in ceiling_data
                 ]
             )
+            generics_path = fixture_dir / "generics.json"
+            if generics_path.exists():
+                generics_data = json.loads(generics_path.read_text(encoding="utf-8"))
+                session.add_all(
+                    [
+                        Generic(
+                            drug_code=row["drug_code"],
+                            generic_name=row["generic_name"],
+                            strength=row.get("strength"),
+                            form=row.get("form"),
+                            unit_size=row.get("unit_size"),
+                            units_per_pack=row.get("units_per_pack"),
+                            unit_type=row.get("unit_type"),
+                            mrp=Decimal(row["mrp"]) if row.get("mrp") is not None else None,
+                            mrp_per_unit=(
+                                Decimal(row["mrp_per_unit"])
+                                if row.get("mrp_per_unit") is not None
+                                else None
+                            ),
+                            source_version=row["source_version"],
+                        )
+                        for row in generics_data
+                    ]
+                )
             session.commit()
     finally:
         engine.dispose()
@@ -210,13 +234,17 @@ def run_evaluation(
                     f.severity == "couldnt_verify" and f.line_no == ln for f in flags
                 )
 
-                expected_sev = "review" if chk == "duplicate" else "overcharge"
+                expected_sev = (
+                    "info"
+                    if chk == "generic_saving"
+                    else ("review" if chk == "duplicate" else "overcharge")
+                )
                 caught_flag = next(
                     (f for f in matched_flags if f.severity == expected_sev), None
                 )
                 review_flag = (
                     next((f for f in matched_flags if f.severity == "review"), None)
-                    if chk != "duplicate"
+                    if chk not in ("duplicate", "generic_saving")
                     else None
                 )
 
@@ -235,6 +263,10 @@ def run_evaluation(
                     reasons.append(f"missed {chk} (line {ln})")
 
             for f in flags:
+                if f.check == "generic_saving" and f.severity == "info":
+                    if gt.get("scenario") == "generic_saving" and (f.check, f.line_no) not in planted_map:
+                        stats[diff]["generic_saving"]["false_alarms_info"] += 1
+                    continue
                 is_alarm = f.severity == "overcharge" or (
                     f.check == "duplicate" and f.severity == "review"
                 )
@@ -364,6 +396,26 @@ def run_evaluation(
         f"{overall_cv} | {overall_missed} |"
     )
 
+    gen_planted = sum(stats[d]["generic_saving"]["planted"] for d in ("clean", "phone_photo", "poor_scan"))
+    gen_tp = sum(stats[d]["generic_saving"]["caught"] for d in ("clean", "phone_photo", "poor_scan"))
+    gen_fp = sum(stats[d]["generic_saving"]["false_alarms_info"] for d in ("clean", "phone_photo", "poor_scan"))
+    gen_cv = sum(stats[d]["generic_saving"]["couldnt_verify"] for d in ("clean", "phone_photo", "poor_scan"))
+    gen_missed = sum(stats[d]["generic_saving"]["missed"] for d in ("clean", "phone_photo", "poor_scan"))
+    gen_prec = (gen_tp / (gen_tp + gen_fp)) if (gen_tp + gen_fp) > 0 else 1.0
+    gen_rec = (gen_tp / gen_planted) if gen_planted > 0 else 0.0
+    if gen_planted > 0:
+        md_lines.extend(
+            [
+                "",
+                "## Generic Saving Check (Info Only)",
+                "",
+                "| Check | Planted | TP | FP | Precision | Recall | CouldntVerify | Missed |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|",
+                (f"| generic_saving | {gen_planted} | {gen_tp} | {gen_fp} | "
+                f"{gen_prec:.3f} | {gen_rec:.3f} | {gen_cv} | {gen_missed} |"),
+            ]
+        )
+
     bill_scores.sort(key=lambda x: x[0])
     md_lines.extend(["", "## 3 Worst-Performing Bills", ""])
     for _, fname, diff, reasons in bill_scores[:3]:
@@ -401,6 +453,15 @@ def run_evaluation(
         "overall_overcharge_precision": round(overall_precision, 4),
         "overall_overcharge_recall": round(overall_recall, 4),
         "per_check": per_check_summary,
+        "generic_saving": {
+            "planted": gen_planted,
+            "tp": gen_tp,
+            "fp": gen_fp,
+            "precision": round(gen_prec, 4),
+            "recall": round(gen_rec, 4),
+            "couldnt_verify": gen_cv,
+            "missed": gen_missed,
+        },
     }
     out_md.with_suffix(".json").write_text(json.dumps(json_payload, indent=2), encoding="utf-8")
     return report

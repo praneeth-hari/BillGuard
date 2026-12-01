@@ -96,18 +96,6 @@
     "source_version": "imd-2026-12"
   },
   {
-    "brand_name": "ALERGIN L TABLET",
-    "composition": "levocetirizine 5 mg",
-    "strength": "5 mg",
-    "form": "tablet",
-    "pack_size": "strip of 10 tablets",
-    "units_per_pack": 10,
-    "unit_type": "tablet",
-    "mrp": "45",
-    "manufacturer": "Cipla Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
     "brand_name": "Abd Plus Tablet",
     "composition": "albendazole 400 mg + ivermectin 6 mg",
     "strength": "400 mg + 6 mg",
@@ -201,18 +189,6 @@
     "unit_type": "tablet",
     "mrp": "90.85",
     "manufacturer": "Aristo Pharmaceuticals Pvt Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
-    "brand_name": "Acemiz -MR Tablet",
-    "composition": "aceclofenac 100 mg + paracetamol 325 mg",
-    "strength": "100 mg + 325 mg",
-    "form": "tablet",
-    "pack_size": "strip of 10 tablets",
-    "units_per_pack": 10,
-    "unit_type": "tablet",
-    "mrp": "99.5",
-    "manufacturer": "Lupin Ltd",
     "source_version": "imd-2026-12"
   },
   {
@@ -356,18 +332,6 @@
     "units_per_pack": 5,
     "unit_type": "tablet",
     "mrp": "76.55",
-    "manufacturer": "Cipla Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
-    "brand_name": "Acivir 800 DT Tablet",
-    "composition": "acyclovir 800 mg",
-    "strength": "800 mg",
-    "form": "tablet",
-    "pack_size": "strip of 5 tablet dt",
-    "units_per_pack": 5,
-    "unit_type": "tablet",
-    "mrp": "246.23",
     "manufacturer": "Cipla Ltd",
     "source_version": "imd-2026-12"
   },
@@ -720,18 +684,6 @@
     "source_version": "imd-2026-12"
   },
   {
-    "brand_name": "Akurit 4 Tablet",
-    "composition": "isoniazid 75 mg + rifampicin 150 mg",
-    "strength": "75 mg + 150 mg",
-    "form": "tablet",
-    "pack_size": "strip of 10 tablets",
-    "units_per_pack": 10,
-    "unit_type": "tablet",
-    "mrp": "82.6",
-    "manufacturer": "Lupin Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
     "brand_name": "Aldigesic P 100mg/325mg Tablet",
     "composition": "aceclofenac 100 mg + paracetamol 325 mg",
     "strength": "100 mg + 325 mg",
@@ -1044,30 +996,6 @@
     "source_version": "imd-2026-12"
   },
   {
-    "brand_name": "Almox 250 Capsule",
-    "composition": "amoxycillin 250 mg",
-    "strength": "250 mg",
-    "form": "capsule",
-    "pack_size": "strip of 10 capsules",
-    "units_per_pack": 10,
-    "unit_type": "capsule",
-    "mrp": "24.72",
-    "manufacturer": "Alkem Laboratories Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
-    "brand_name": "Almox 250 Capsule",
-    "composition": "amoxycillin 250 mg",
-    "strength": "250 mg",
-    "form": "capsule",
-    "pack_size": "strip of 15 capsules",
-    "units_per_pack": 15,
-    "unit_type": "capsule",
-    "mrp": "37.08",
-    "manufacturer": "Alkem Laboratories Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
     "brand_name": "Almox 500 Capsule",
     "composition": "amoxycillin 500 mg",
     "strength": "500 mg",
@@ -1128,6 +1056,18 @@
     "source_version": "imd-2026-12"
   },
   {
+    "brand_name": "Alsita 100mg Tablet",
+    "composition": "sitagliptin 100 mg",
+    "strength": "100 mg",
+    "form": "tablet",
+    "pack_size": "strip of 10 tablets",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "99",
+    "manufacturer": "Alkem Laboratories Ltd",
+    "source_version": "imd-2026-12"
+  },
+  {
     "brand_name": "Alsita M 50mg/500mg Tablet",
     "composition": "metformin 500 mg + sitagliptin 50 mg",
     "strength": "500 mg + 50 mg",
@@ -1140,14 +1080,14 @@
     "source_version": "imd-2026-12"
   },
   {
-    "brand_name": "Althrocin 500 Tablet",
-    "composition": "erythromycin 500 mg",
-    "strength": "500 mg",
+    "brand_name": "Althrocin 250 Tablet",
+    "composition": "erythromycin 250 mg",
+    "strength": "250 mg",
     "form": "tablet",
     "pack_size": "strip of 10 tablets",
     "units_per_pack": 10,
     "unit_type": "tablet",
-    "mrp": "110.3",
+    "mrp": "56.6",
     "manufacturer": "Alembic Pharmaceuticals Ltd",
     "source_version": "imd-2026-12"
   },
@@ -1209,18 +1149,6 @@
     "unit_type": "tablet",
     "mrp": "36.5",
     "manufacturer": "Sun Pharmaceutical Industries Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
-    "brand_name": "Amantrel Tablet",
-    "composition": "amantadine 100 mg",
-    "strength": "100 mg",
-    "form": "tablet",
-    "pack_size": "strip of 15 tablets",
-    "units_per_pack": 15,
-    "unit_type": "tablet",
-    "mrp": "222.27",
-    "manufacturer": "Cipla Ltd",
     "source_version": "imd-2026-12"
   },
   {
@@ -1392,6 +1320,18 @@
     "source_version": "imd-2026-12"
   },
   {
+    "brand_name": "Ambrolite Levo Syrup",
+    "composition": "ambroxol 30 mg/5 ml + levosalbutamol 1 mg/5 ml",
+    "strength": "30 mg/5 ml + 1 mg/5 ml",
+    "form": "syrup",
+    "pack_size": "bottle of 100 ml Syrup",
+    "units_per_pack": 100,
+    "unit_type": "ml",
+    "mrp": "107",
+    "manufacturer": "Tablets India Limited",
+    "source_version": "imd-2026-12"
+  },
+  {
     "brand_name": "Ambrolite Syrup",
     "composition": "ambroxol 30 mg/5 ml",
     "strength": "30 mg/5 ml",
@@ -1452,6 +1392,18 @@
     "source_version": "imd-2026-12"
   },
   {
+    "brand_name": "Amlip AT Tablet",
+    "composition": "amlodipine 5 mg + atenolol 50 mg",
+    "strength": "5 mg + 50 mg",
+    "form": "tablet",
+    "pack_size": "strip of 10 tablets",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "72.6",
+    "manufacturer": "Cipla Ltd",
+    "source_version": "imd-2026-12"
+  },
+  {
     "brand_name": "Amlokind-AT Tablet",
     "composition": "amlodipine 5 mg + atenolol 50 mg",
     "strength": "5 mg + 50 mg",
@@ -1500,15 +1452,15 @@
     "source_version": "imd-2026-12"
   },
   {
-    "brand_name": "Amlopres 5 Tablet",
+    "brand_name": "Amlopin 5 Tablet",
     "composition": "amlodipine 5 mg",
     "strength": "5 mg",
     "form": "tablet",
-    "pack_size": "strip of 30 tablets",
-    "units_per_pack": 30,
+    "pack_size": "strip of 10 tablets",
+    "units_per_pack": 10,
     "unit_type": "tablet",
-    "mrp": "97.1",
-    "manufacturer": "Cipla Ltd",
+    "mrp": "32.37",
+    "manufacturer": "USV Ltd",
     "source_version": "imd-2026-12"
   },
   {
@@ -1545,30 +1497,6 @@
     "unit_type": "tablet",
     "mrp": "275.24",
     "manufacturer": "Cipla Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
-    "brand_name": "Amlosafe-AT Tablet",
-    "composition": "amlodipine 5 mg + atenolol 50 mg",
-    "strength": "5 mg + 50 mg",
-    "form": "tablet",
-    "pack_size": "strip of 10 tablets",
-    "units_per_pack": 10,
-    "unit_type": "tablet",
-    "mrp": "68",
-    "manufacturer": "Aristo Pharmaceuticals Pvt Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
-    "brand_name": "Amlosafe-AT Tablet",
-    "composition": "amlodipine 5 mg + atenolol 50 mg",
-    "strength": "5 mg + 50 mg",
-    "form": "tablet",
-    "pack_size": "strip of 15 tablets",
-    "units_per_pack": 15,
-    "unit_type": "tablet",
-    "mrp": "102",
-    "manufacturer": "Aristo Pharmaceuticals Pvt Ltd",
     "source_version": "imd-2026-12"
   },
   {
@@ -1704,6 +1632,18 @@
     "source_version": "imd-2026-12"
   },
   {
+    "brand_name": "Anafortan 25 mg/300 mg Tablet",
+    "composition": "camylofin 25 mg + paracetamol 300 mg",
+    "strength": "25 mg + 300 mg",
+    "form": "tablet",
+    "pack_size": "strip of 15 tablets",
+    "units_per_pack": 15,
+    "unit_type": "tablet",
+    "mrp": "124.56",
+    "manufacturer": "Abbott",
+    "source_version": "imd-2026-12"
+  },
+  {
     "brand_name": "Anaspas Tablet",
     "composition": "camylofin 50 mg + diclofenac 50 mg",
     "strength": "50 mg + 50 mg",
@@ -1776,6 +1716,18 @@
     "source_version": "imd-2026-12"
   },
   {
+    "brand_name": "Ano Metrogyl Cream",
+    "composition": "lidocaine w/w 4% + metronidazole w/w 1%",
+    "strength": "4% + 1%",
+    "form": "cream",
+    "pack_size": "tube of 20 gm Rectal Cream",
+    "units_per_pack": 20,
+    "unit_type": "gm",
+    "mrp": "121.41",
+    "manufacturer": "Lekar Pharma Ltd",
+    "source_version": "imd-2026-12"
+  },
+  {
     "brand_name": "Anovate Cream",
     "composition": "beclometasone w/w 0.025% + phenylephrine w/w 0.1%",
     "strength": "0.025% + 0.1%",
@@ -1800,6 +1752,18 @@
     "source_version": "imd-2026-12"
   },
   {
+    "brand_name": "Anxit 0.5 Tablet",
+    "composition": "alprazolam 0.5 mg",
+    "strength": "0.5 mg",
+    "form": "tablet",
+    "pack_size": "strip of 15 tablets",
+    "units_per_pack": 15,
+    "unit_type": "tablet",
+    "mrp": "47",
+    "manufacturer": "Micro Labs Ltd",
+    "source_version": "imd-2026-12"
+  },
+  {
     "brand_name": "Apdrops Eye Drop",
     "composition": "moxifloxacin w/v 0.5%",
     "strength": "0.5%",
@@ -1808,18 +1772,6 @@
     "units_per_pack": 5,
     "unit_type": "ml",
     "mrp": "184.5",
-    "manufacturer": "Ajanta Pharma Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
-    "brand_name": "Apdrops LP Eye Drop BAK Free",
-    "composition": "loteprednol etabonate w/v 0.5% + moxifloxacin w/v 0.5%",
-    "strength": "0.5% + 0.5%",
-    "form": "drops",
-    "pack_size": "bottle of 5 ml Eye Drop",
-    "units_per_pack": 5,
-    "unit_type": "ml",
-    "mrp": "209",
     "manufacturer": "Ajanta Pharma Ltd",
     "source_version": "imd-2026-12"
   },
@@ -1833,6 +1785,18 @@
     "unit_type": "ml",
     "mrp": "43.72",
     "manufacturer": "Ajanta Pharma Ltd",
+    "source_version": "imd-2026-12"
+  },
+  {
+    "brand_name": "Aprezo 30mg Tablet",
+    "composition": "apremilast 30 mg",
+    "strength": "30 mg",
+    "form": "tablet",
+    "pack_size": "strip of 10 tablets",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "295.5",
+    "manufacturer": "Glenmark Pharmaceuticals Ltd",
     "source_version": "imd-2026-12"
   },
   {
@@ -1917,18 +1881,6 @@
     "unit_type": "ml",
     "mrp": "86.68",
     "manufacturer": "Abbott",
-    "source_version": "imd-2026-12"
-  },
-  {
-    "brand_name": "Ascoril C Syrup",
-    "composition": "chlorpheniramine maleate 4 mg + codeine 10 mg",
-    "strength": "4 mg + 10 mg",
-    "form": "syrup",
-    "pack_size": "bottle of 120 ml Syrup",
-    "units_per_pack": 120,
-    "unit_type": "ml",
-    "mrp": "174",
-    "manufacturer": "Glenmark Pharmaceuticals Ltd",
     "source_version": "imd-2026-12"
   },
   {
@@ -2448,6 +2400,18 @@
     "source_version": "imd-2026-12"
   },
   {
+    "brand_name": "Axogurd-SR Tablet",
+    "composition": "methylcobalamin 1500 mcg + pregabalin 75 mg",
+    "strength": "1500 mcg + 75 mg",
+    "form": "tablet",
+    "pack_size": "strip of 10 tablet sr",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "175.25",
+    "manufacturer": "Alembic Pharmaceuticals Ltd",
+    "source_version": "imd-2026-12"
+  },
+  {
     "brand_name": "Azee 100mg Dry Syrup Peppermint",
     "composition": "azithromycin 100 mg/5 ml",
     "strength": "100 mg/5 ml",
@@ -2456,18 +2420,6 @@
     "units_per_pack": 15,
     "unit_type": "ml",
     "mrp": "45.88",
-    "manufacturer": "Cipla Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
-    "brand_name": "Azee 200mg Dry Syrup",
-    "composition": "azithromycin 200 mg/5 ml",
-    "strength": "200 mg/5 ml",
-    "form": "syrup",
-    "pack_size": "bottle of 15 ml Oral Suspension",
-    "units_per_pack": 15,
-    "unit_type": "ml",
-    "mrp": "52.31",
     "manufacturer": "Cipla Ltd",
     "source_version": "imd-2026-12"
   },
@@ -2541,6 +2493,30 @@
     "unit_type": "gm",
     "mrp": "285",
     "manufacturer": "Micro Labs Ltd",
+    "source_version": "imd-2026-12"
+  },
+  {
+    "brand_name": "Azimax 500 Tablet",
+    "composition": "azithromycin 500 mg",
+    "strength": "500 mg",
+    "form": "tablet",
+    "pack_size": "strip of 5 tablets",
+    "units_per_pack": 5,
+    "unit_type": "tablet",
+    "mrp": "119.5",
+    "manufacturer": "Cipla Ltd",
+    "source_version": "imd-2026-12"
+  },
+  {
+    "brand_name": "Azimax 500 Tablet",
+    "composition": "azithromycin 500 mg",
+    "strength": "500 mg",
+    "form": "tablet",
+    "pack_size": "strip of 3 tablets",
+    "units_per_pack": 3,
+    "unit_type": "tablet",
+    "mrp": "71.7",
+    "manufacturer": "Cipla Ltd",
     "source_version": "imd-2026-12"
   },
   {
@@ -2696,18 +2672,6 @@
     "units_per_pack": 15,
     "unit_type": "tablet",
     "mrp": "155",
-    "manufacturer": "Torrent Pharmaceuticals Ltd",
-    "source_version": "imd-2026-12"
-  },
-  {
-    "brand_name": "Azulix 2 MF Tablet PR",
-    "composition": "glimepiride 2 mg + metformin 500 mg",
-    "strength": "2 mg + 500 mg",
-    "form": "tablet",
-    "pack_size": "strip of 15 Tablet pr",
-    "units_per_pack": 15,
-    "unit_type": "tablet",
-    "mrp": "225",
     "manufacturer": "Torrent Pharmaceuticals Ltd",
     "source_version": "imd-2026-12"
   }

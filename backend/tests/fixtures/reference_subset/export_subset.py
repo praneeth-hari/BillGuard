@@ -96,6 +96,36 @@ def export_reference_subset(
                 }
             )
 
+    comp_names = {r["composition"] for r in drug_rows if r["composition"]}
+    generics_out: list[dict[str, str | int | None]] = []
+    if comp_names:
+        g_placeholders = ",".join("?" for _ in comp_names)
+        g_rows = cur.execute(
+            f"""
+            SELECT drug_code, generic_name, strength, form, unit_size,
+                   units_per_pack, unit_type, mrp, mrp_per_unit, source_version
+            FROM generics
+            WHERE generic_name IN ({g_placeholders})
+            ORDER BY drug_code, id
+            """,
+            sorted(comp_names),
+        ).fetchall()
+        for gr in g_rows:
+            generics_out.append(
+                {
+                    "drug_code": gr["drug_code"],
+                    "generic_name": gr["generic_name"],
+                    "strength": gr["strength"],
+                    "form": gr["form"],
+                    "unit_size": gr["unit_size"],
+                    "units_per_pack": gr["units_per_pack"],
+                    "unit_type": gr["unit_type"],
+                    "mrp": str(gr["mrp"]) if gr["mrp"] is not None else None,
+                    "mrp_per_unit": str(gr["mrp_per_unit"]) if gr["mrp_per_unit"] is not None else None,
+                    "source_version": gr["source_version"],
+                }
+            )
+
     con.close()
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -105,6 +135,10 @@ def export_reference_subset(
     )
     (out_dir / "ceiling_prices.json").write_text(
         json.dumps(ceilings_out, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    (out_dir / "generics.json").write_text(
+        json.dumps(generics_out, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     return len(drugs_out), len(ceilings_out)

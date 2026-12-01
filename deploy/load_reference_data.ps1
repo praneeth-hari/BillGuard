@@ -5,7 +5,9 @@ param(
     [string]$MedicinesFile = "/data/raw/updated_indian_medicine_data.csv",
     [string]$MedicinesVersion = "imd-2026-12",
     [string]$CeilingFile = "/data/raw/nppa_ceiling_list.pdf",
-    [string]$CeilingVersion = "nppa-dpco-2020-09"
+    [string]$CeilingVersion = "nppa-dpco-2020-09",
+    [string]$GenericsFile = "data/reference/janaushadhi_2026-12.csv",
+    [string]$GenericsVersion = "pmbjp-2026-12-01"
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,5 +19,9 @@ docker compose --env-file $EnvFile -f $ComposeFile exec -T api `
 Write-Host "Loading NPPA Ceiling Prices ($CeilingFile)..."
 docker compose --env-file $EnvFile -f $ComposeFile exec -T api `
     python -m data.ingest ceiling --file $CeilingFile --version $CeilingVersion
+
+Write-Host "Loading Jan Aushadhi Generics ($GenericsFile)..."
+docker compose --env-file $EnvFile -f $ComposeFile exec -T api `
+    python -m data.ingest generics --file $GenericsFile --version $GenericsVersion
 
 Write-Host "Reference data ingestion complete."

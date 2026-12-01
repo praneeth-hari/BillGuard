@@ -132,9 +132,25 @@ def match_bill_data(
                 )
 
             if drug_match is not None and matched_drug.composition:
-                gen = find_cheapest_generic(matched_drug.composition, session)
-                if gen is not None:
-                    generic_lookup[(matched_drug.composition, matched_drug.strength or "")] = gen
+                if unit_res.interpretation != "unclear" and matched_drug.unit_type:
+                    gen = find_cheapest_generic(
+                        matched_drug.composition,
+                        session,
+                        strength=matched_drug.strength,
+                        form=matched_drug.form,
+                        unit_type=matched_drug.unit_type,
+                    )
+                    if gen is not None:
+                        if unit_res.interpretation == "per_pack" and matched_drug.units_per_pack:
+                            gen = replace(
+                                gen,
+                                unit_price=(
+                                    gen.unit_price * Decimal(matched_drug.units_per_pack)
+                                ).quantize(Decimal("0.01")),
+                            )
+                        generic_lookup[
+                            (matched_drug.composition, matched_drug.strength or "")
+                        ] = gen
 
                 ceiling = find_ceiling_price(matched_drug, session, as_of=bill_as_of)
                 if ceiling is not None and unit_res.interpretation != "unclear":

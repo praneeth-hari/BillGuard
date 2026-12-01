@@ -35,6 +35,7 @@ class SeedDrug:
     mrp: Decimal
     units_per_pack: int | None
     ceiling_per_pack: Decimal | None
+    generic_per_pack: Decimal | None = None
 
 
 def _round2(val: Decimal) -> Decimal:
@@ -45,9 +46,28 @@ def load_seed_drugs(db_path: Path) -> list[SeedDrug]:
     """Load real drugs (and matching NPPA ceiling prices) from dev.sqlite."""
     con = sqlite3.connect(db_path)
     cur = con.cursor()
+    has_generics = (
+        cur.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='generics'"
+        ).fetchone()
+        is not None
+    )
+    gen_select = (
+        """(
+                   SELECT MIN(g.mrp_per_unit)
+                   FROM generics g
+                   WHERE g.generic_name = d.composition
+                     AND g.strength = d.strength
+                     AND g.unit_type = d.unit_type
+                     AND g.mrp_per_unit IS NOT NULL
+               )"""
+        if has_generics
+        else "NULL"
+    )
     rows = cur.execute(
-        """
-        SELECT d.brand_name, d.composition, d.mrp, d.units_per_pack, c.ceiling_price
+        f"""
+        SELECT d.brand_name, d.composition, d.mrp, d.units_per_pack, c.ceiling_price,
+               {gen_select} AS gen_unit_mrp
         FROM drugs d
         LEFT JOIN ceiling_prices c
           ON d.composition = c.formulation
@@ -64,11 +84,16 @@ def load_seed_drugs(db_path: Path) -> list[SeedDrug]:
     con.close()
 
     drugs: list[SeedDrug] = []
-    for name, comp, mrp, upp, ceil in rows:
+    for name, comp, mrp, upp, ceil, gen_unit_mrp in rows:
         mrp_dec = _round2(Decimal(str(mrp)))
         ceil_pack = (
             _round2(Decimal(str(ceil)) * Decimal(int(upp)))
             if ceil is not None and upp
+            else None
+        )
+        gen_pack = (
+            _round2(Decimal(str(gen_unit_mrp)) * Decimal(int(upp)))
+            if gen_unit_mrp is not None and upp
             else None
         )
         drugs.append(
@@ -78,6 +103,7 @@ def load_seed_drugs(db_path: Path) -> list[SeedDrug]:
                 mrp=mrp_dec,
                 units_per_pack=int(upp) if upp else None,
                 ceiling_per_pack=ceil_pack,
+                generic_per_pack=gen_pack,
             )
         )
     return drugs
@@ -169,6 +195,11 @@ def generate_bills(
     gst_dec = Decimal(gst_rate)
     all_drugs = load_seed_drugs(db_path)
     no_ceil_drugs = [d for d in all_drugs if d.ceiling_per_pack is None]
+    gen_drugs = [
+        d
+        for d in all_drugs
+        if d.generic_per_pack is not None and _round2(d.mrp * Decimal("0.90")) > d.generic_per_pack
+    ]
     ceil_drugs = [
         d
         for d in all_drugs
@@ -187,13 +218,15 @@ def generate_bills(
         shop_name, shop_address = _SHOPS[(i - 1) % len(_SHOPS)]
         bill_date = f"2026-11-{(i % 28) + 1:02d}"
 
-        # Extra clean scenarios in the extended (55..108) half of the full set
+        # Extra scenarios in the extended (55..108) half of the full set
         effective_scenario = scenario
         if i > 54 and scenario == "clean":
             if i <= 72:
                 effective_scenario = "clean_long"
             elif i <= 90:
                 effective_scenario = "mixed_services"
+            elif gen_drugs:
+                effective_scenario = "generic_saving"
 
         sample_k = 10 if effective_scenario == "clean_long" else (2 if effective_scenario == "mixed_services" else 3)
         chosen_no_ceil = rng.sample(no_ceil_drugs, k=sample_k)
@@ -262,6 +295,27 @@ def generate_bills(
                     "check": "duplicate",
                     "line_no": len(items),
                     "expected_overcharge": "0.00",
+                }
+            )
+        elif effective_scenario == "generic_saving" and gen_drugs:
+            gdrug = rng.choice(gen_drugs)
+            assert gdrug.generic_per_pack is not None
+            billed_rate = _round2(gdrug.mrp * Decimal("0.90"))
+            qty = 1
+            items[0] = {
+                "name": gdrug.name,
+                "qty": qty,
+                "unit_price": str(billed_rate),
+                "amount": str(billed_rate),
+                "batch": f"G{seed}{i:02d}1",
+                "expiry": "12/2027",
+                "date": bill_date,
+            }
+            planted.append(
+                {
+                    "check": "generic_saving",
+                    "line_no": 1,
+                    "expected_overcharge": str(_round2(billed_rate - gdrug.generic_per_pack)),
                 }
             )
         elif scenario == "ceiling_price" and ceil_drugs:

@@ -111,23 +111,20 @@ def test_ingest_generics_pdf_handles_multipage_and_wrapped_rows(
 
     summary = ingest_generics(db_session, pdf_path, version="pmbjp-test-v1")
     assert summary.rows_read == 3
-    assert summary.rows_loaded == 3
-    assert summary.rows_skipped == 0
+    assert summary.rows_loaded == 2
+    assert summary.rows_skipped == 1
+    assert summary.skip_reasons["mrp_zero_or_blank"] == 1
 
     rows = db_session.scalars(select(Generic).order_by(Generic.drug_code)).all()
-    assert len(rows) == 3
+    assert len(rows) == 2
     assert rows[0].drug_code == "PMBJP-001"
     assert rows[0].strength == "500 mg"
     assert rows[0].mrp == Decimal("11.0000")
 
     assert rows[1].drug_code == "PMBJP-002"
-    assert rows[1].generic_name == "amoxycillin and potassium clavulanate 625 mg"
+    assert rows[1].generic_name == "amoxycillin + potassium clavulanate 625 mg"
     assert rows[1].strength == "625 mg"
     assert rows[1].mrp == Decimal("45.5000")
-
-    assert rows[2].drug_code == "PMBJP-003"
-    assert rows[2].strength == "10 mg"
-    assert rows[2].mrp is None
 
 
 def test_ingest_ceiling_pdf_and_manual_csv_and_idempotency(
@@ -163,3 +160,46 @@ def test_ingest_ceiling_pdf_and_manual_csv_and_idempotency(
     assert all_rows[0].ceiling_price == Decimal("1.5200")
     assert all_rows[0].effective_date == date(2026, 4, 1)
     assert all_rows[2].strength == "500 mg"
+
+
+def test_ingest_generics_csv_with_utf8_bom(db_session: Session, tmp_path: Path) -> None:
+    """Generics ingestor handles UTF-8 BOM CSV, skips zero MRP, combinations, forms, and units."""
+    csv_path = tmp_path / "janaushadhi.csv"
+    csv_content = (
+        '"Sr No","Drug Code","Generic Name","Unit Size","MRP","Group Name"\n'
+        '"1","1","Aceclofenac 100mg and Paracetamol 325mg Tablets","10\'s","10.32","Analgesic"\n'
+        '"2","5","Aspirin Gastro-resistant Tablets IP 150 mg","14\'s","5.16","Analgesic"\n'
+        '"3","10","Diclofenac Sodium Injection IP 25mg","3 ml","3.75","Analgesic"\n'
+        '"4","11","Sample Powder","Each","15.00","Misc"\n'
+        '"5","12","Zero Price Tab","10\'s","0","Misc"\n'
+        '"6","13","Blank Price Tab","10\'s","","Misc"\n'
+    )
+    csv_path.write_bytes(b"\xef\xbb\xbf" + csv_content.encode("utf-8"))
+
+    summary = ingest_generics(db_session, csv_path, version="pmbjp-2026-12-01")
+    assert summary.rows_read == 6
+    assert summary.rows_loaded == 4
+    assert summary.rows_skipped == 2
+    assert summary.skip_reasons["mrp_zero_or_blank"] == 2
+
+    rows = {r.drug_code: r for r in db_session.scalars(select(Generic)).all()}
+    assert rows["1"].generic_name == "aceclofenac 100 mg + paracetamol 325 mg"
+    assert rows["1"].strength == "100 mg + 325 mg"
+    assert rows["1"].form == "tablet"
+    assert rows["1"].units_per_pack == 10
+    assert rows["1"].unit_type == "tablet"
+    assert rows["1"].mrp_per_unit == Decimal("1.0320")
+
+    assert rows["5"].generic_name == "aspirin 150 mg"
+    assert rows["5"].form == "tablet (gastro-resistant)"
+    assert rows["5"].units_per_pack == 14
+    assert rows["5"].unit_type == "tablet"
+    assert rows["5"].mrp_per_unit == Decimal("0.3686")
+
+    assert rows["10"].form == "injection"
+    assert rows["10"].units_per_pack == 3
+    assert rows["10"].unit_type == "ml"
+    assert rows["10"].mrp_per_unit == Decimal("1.2500")
+
+    assert rows["11"].units_per_pack is None
+    assert rows["11"].mrp_per_unit is None

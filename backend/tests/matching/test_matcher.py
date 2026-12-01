@@ -150,6 +150,73 @@ def test_find_cheapest_generic_returns_lowest_mrp(db_session: Session) -> None:
     assert option.unit_price == Decimal("9.5000")
 
 
+def test_find_cheapest_generic_enforces_form_strength_and_unit_type(db_session: Session) -> None:
+    """Generic matching requires matching form/strength/unit_type and non-null mrp_per_unit."""
+    db_session.add_all(
+        [
+            Generic(
+                drug_code="PMBJP-U1",
+                generic_name="atorvastatin 10 mg",
+                strength="10 mg",
+                form="tablet",
+                unit_size="10's",
+                units_per_pack=10,
+                unit_type="tablet",
+                mrp=Decimal("12.0000"),
+                mrp_per_unit=Decimal("1.2000"),
+                source_version="pmbjp-test",
+            ),
+            Generic(
+                drug_code="PMBJP-U2",
+                generic_name="atorvastatin 10 mg",
+                strength="10 mg",
+                form="syrup",
+                unit_size="10 ml",
+                units_per_pack=10,
+                unit_type="ml",
+                mrp=Decimal("5.0000"),
+                mrp_per_unit=Decimal("0.5000"),
+                source_version="pmbjp-test",
+            ),
+            Generic(
+                drug_code="PMBJP-U3",
+                generic_name="atorvastatin 10 mg",
+                strength="10 mg",
+                form="tablet",
+                unit_size="Pack",
+                units_per_pack=None,
+                unit_type=None,
+                mrp=Decimal("2.0000"),
+                mrp_per_unit=None,
+                source_version="pmbjp-test",
+            ),
+        ]
+    )
+    db_session.commit()
+
+    matched = find_cheapest_generic(
+        "atorvastatin 10 mg",
+        db_session,
+        strength="10 mg",
+        form="tablet",
+        unit_type="tablet",
+    )
+    assert matched is not None
+    assert matched.drug_code == "PMBJP-U1"
+    assert matched.unit_price == Decimal("1.2000")
+
+    assert (
+        find_cheapest_generic(
+            "atorvastatin 10 mg",
+            db_session,
+            strength="20 mg",
+            form="tablet",
+            unit_type="tablet",
+        )
+        is None
+    )
+
+
 def test_find_ceiling_price_exact_combination_and_form_mismatch(db_session: Session) -> None:
     """find_ceiling_price matches exact & combination drugs and rejects form mismatch."""
     from datetime import date

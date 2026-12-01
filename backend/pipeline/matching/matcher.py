@@ -289,27 +289,57 @@ def select_best_variant_and_unit(
 def find_cheapest_generic(
     composition: str,
     session: Session,
+    *,
+    strength: str | None = None,
+    form: str | None = None,
+    unit_type: str | None = None,
 ) -> GenericOption | None:
-    """Find the cheapest Jan Aushadhi generic matching the canonical composition."""
+    """Find the cheapest Jan Aushadhi generic matching composition, strength, form, and unit_type."""
     if not composition:
         return None
 
-    stmt = (
-        select(Generic)
-        .where(Generic.generic_name == composition, Generic.mrp.is_not(None))
-        .order_by(Generic.mrp.asc())
-        .limit(1)
-    )
-    row = session.scalar(stmt)
-    if row is None or row.mrp is None:
+    stmt = select(Generic).where(Generic.generic_name == composition)
+    if strength is not None:
+        stmt = stmt.where(Generic.strength == strength)
+    if unit_type is not None:
+        stmt = stmt.where(Generic.unit_type == unit_type, Generic.mrp_per_unit.is_not(None))
+    else:
+        stmt = stmt.where(or_(Generic.mrp_per_unit.is_not(None), Generic.mrp.is_not(None)))
+
+    rows = session.scalars(stmt).all()
+    if not rows:
         return None
 
+    allowed_forms: frozenset[str] | None = None
+    if form:
+        norm_form = " ".join(form.strip().lower().split())
+        allowed_forms = _COMPATIBLE_FORMS.get(norm_form, frozenset({norm_form}))
+
+    candidates: list[tuple[Decimal, Generic]] = []
+    for row in rows:
+        if allowed_forms is not None:
+            if not row.form:
+                continue
+            row_base_form = " ".join(row.form.split(" (", 1)[0].strip().lower().split())
+            if row_base_form not in allowed_forms:
+                continue
+        price = row.mrp_per_unit if unit_type is not None else (row.mrp_per_unit or row.mrp)
+        if price is None or price <= 0:
+            continue
+        candidates.append((price, row))
+
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda pair: pair[0])
+    best_price, best_row = candidates[0]
+
     return GenericOption(
-        drug_code=row.drug_code,
-        generic_name=row.generic_name,
-        strength=row.strength or "",
-        unit_price=row.mrp,
-        source_version=row.source_version,
+        drug_code=best_row.drug_code,
+        generic_name=best_row.generic_name,
+        strength=best_row.strength or "",
+        unit_price=best_price,
+        source_version=best_row.source_version,
     )
 
 

@@ -12,6 +12,7 @@ from data.common import (
     IngestSummary,
     clean_optional_text,
     normalise_text,
+    parse_composition_and_strength,
     parse_money,
     parse_strength,
 )
@@ -54,7 +55,9 @@ def _extract_pdf_rows(file_path: Path) -> list[dict[str, str | None]]:
         for page in pdf.pages:
             for table in page.extract_tables():
                 for raw_row in table:
-                    if not raw_row or all(not clean_optional_text(c) for c in raw_row):
+                    if not raw_row or len(raw_row) < 2:
+                        continue
+                    if all(not clean_optional_text(c) for c in raw_row):
                         continue
 
                     if _is_header_row(raw_row):
@@ -135,14 +138,18 @@ def ingest_generics(
                 summary.skip("missing_generic_name")
                 continue
 
-            strength = parse_strength(generic_name)
+            canonical_name, strength = parse_composition_and_strength(
+                generic_name, strip_dosage_words=True
+            )
+            if strength is None:
+                strength = parse_strength(generic_name)
             unit_size = clean_optional_text(raw.get("unit_size"))
             mrp = parse_money(raw.get("mrp"))
 
             batch.append(
                 {
                     "drug_code": drug_code[:64],
-                    "generic_name": generic_name[:255],
+                    "generic_name": (canonical_name or normalise_text(generic_name))[:255],
                     "strength": strength[:128] if strength else None,
                     "unit_size": unit_size[:64] if unit_size else None,
                     "mrp": mrp,

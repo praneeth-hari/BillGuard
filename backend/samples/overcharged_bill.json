@@ -1,0 +1,40 @@
+{
+  "bill_total": "640.00",
+  "tax_total": "0.00",
+  "discount_total": "0.00",
+  "gst_rate": "0.12",
+  "items": [
+    {
+      "name": "Dolo 650 Tablet",
+      "qty": 1,
+      "unit_price": "50.00",
+      "amount": "50.00",
+      "batch": "DL2601",
+      "date": "2026-11-15"
+    },
+    {
+      "name": "Augmentin 625 Duo Tablet",
+      "qty": 2,
+      "unit_price": "220.00",
+      "amount": "460.00",
+      "batch": "AG2604",
+      "date": "2026-11-15"
+    },
+    {
+      "name": "Crocin Pain Relief Tablet",
+      "qty": 1,
+      "unit_price": "65.00",
+      "amount": "65.00",
+      "batch": "CR2602",
+      "date": "2026-11-15"
+    },
+    {
+      "name": "Crocin Pain Relief Tablet",
+      "qty": 1,
+      "unit_price": "65.00",
+      "amount": "65.00",
+      "batch": "CR2602",
+      "date": "2026-11-15"
+    }
+  ]
+}

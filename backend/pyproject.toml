@@ -16,6 +16,7 @@ dependencies = [
     "pydantic-settings",
     "redis",
     "pdfplumber",
+    "rapidfuzz",
 ]
 
 [project.optional-dependencies]

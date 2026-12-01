@@ -4,6 +4,7 @@ import csv
 import json
 import re
 from collections.abc import Iterable
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -11,9 +12,17 @@ from sqlalchemy import delete, insert
 from sqlalchemy.orm import Session
 
 from app.models import Drug
-from data.common import IngestSummary, clean_optional_text, parse_money, parse_strength
+from data.common import (
+    IngestSummary,
+    clean_optional_text,
+    parse_composition_and_strength,
+    parse_money,
+    parse_pack_size,
+    parse_strength,
+)
 
 _BATCH_SIZE = 5000
+_FOUR_PLACES = Decimal("0.0001")
 
 _FORM_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\btablets?\b|\btabs?\b", re.IGNORECASE), "tablet"),
@@ -45,7 +54,7 @@ def derive_form(name: str, pack_size: str | None) -> str | None:
     return None
 
 
-def _combine_composition(row: dict[str, Any]) -> str | None:
+def _combine_raw_composition(row: dict[str, Any]) -> str | None:
     comp1 = clean_optional_text(row.get("short_composition1") or row.get("composition"))
     comp2 = clean_optional_text(row.get("short_composition2"))
     if comp1 and comp2:
@@ -88,17 +97,27 @@ def ingest_medicines(
                 summary.skip("missing_brand_name")
                 continue
 
-            composition = _combine_composition(raw)
+            raw_comp = _combine_raw_composition(raw)
+            composition, strength = parse_composition_and_strength(raw_comp)
+            if strength is None:
+                strength = parse_strength(raw.get("strength")) or parse_strength(brand_name)
+
             pack_size = clean_optional_text(
                 raw.get("pack_size_label") or raw.get("pack_size")
             )
-            strength = (
-                parse_strength(composition)
-                or parse_strength(raw.get("strength"))
-                or parse_strength(brand_name)
-            )
+            units_per_pack, unit_type = parse_pack_size(pack_size)
             form = clean_optional_text(raw.get("form")) or derive_form(brand_name, pack_size)
+
             mrp = parse_money(raw.get("price") if "price" in raw else raw.get("mrp"))
+            if mrp is not None and mrp <= Decimal(0):
+                mrp = None
+
+            mrp_per_unit = (
+                (mrp / Decimal(units_per_pack)).quantize(_FOUR_PLACES, rounding=ROUND_HALF_UP)
+                if mrp is not None and units_per_pack is not None
+                else None
+            )
+
             manufacturer = clean_optional_text(
                 raw.get("manufacturer_name") or raw.get("manufacturer")
             )
@@ -110,7 +129,10 @@ def ingest_medicines(
                     "strength": strength[:128] if strength else None,
                     "form": form[:64] if form else None,
                     "pack_size": pack_size[:64] if pack_size else None,
+                    "units_per_pack": units_per_pack,
+                    "unit_type": unit_type[:32] if unit_type else None,
                     "mrp": mrp,
+                    "mrp_per_unit": mrp_per_unit,
                     "manufacturer": manufacturer[:255] if manufacturer else None,
                     "source_version": version,
                 }

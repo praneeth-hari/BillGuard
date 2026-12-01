@@ -1,0 +1,220 @@
+"""Drug matching, unit normalisation, and Jan Aushadhi generic lookup."""
+
+import re
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Literal
+
+from rapidfuzz import fuzz, process
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Drug, Generic
+from pipeline.rules.constants import DRUG_MATCH_THRESHOLD
+from pipeline.rules.models import DrugMatch, GenericOption
+
+_ABBREVIATIONS: dict[str, str] = {
+    "tab": "tablet",
+    "tabs": "tablet",
+    "cap": "capsule",
+    "caps": "capsule",
+    "inj": "injection",
+    "syp": "syrup",
+    "susp": "suspension",
+    "oint": "ointment",
+    "soln": "solution",
+}
+_PUNCT_RE = re.compile(r"[^\w\s]")
+_HALF = Decimal("0.5")
+_DOUBLE = Decimal(2)
+_TWO_PLACES = Decimal("0.01")
+
+UnitInterpretation = Literal["per_pack", "per_unit", "unclear"]
+
+
+@dataclass(frozen=True)
+class IndexedDrug:
+    """In-memory projection of a Drug row for fast matching and unit resolution."""
+
+    id: int
+    brand_name: str
+    normalised_name: str
+    composition: str | None
+    strength: str | None
+    form: str | None
+    mrp: Decimal | None
+    units_per_pack: int | None
+    unit_type: str | None
+    mrp_per_unit: Decimal | None
+
+
+@dataclass(frozen=True)
+class UnitResolution:
+    """Result of deciding whether a billed unit price is per pack, per unit, or unclear."""
+
+    interpretation: UnitInterpretation
+    reference_mrp: Decimal | None
+
+
+@dataclass(frozen=True)
+class MatchResult:
+    """Full matching result combining rules-engine DrugMatch with pack/unit pricing."""
+
+    drug_match: DrugMatch
+    drug: IndexedDrug
+
+
+def normalise_bill_drug_name(text: str) -> str:
+    """Lowercase, remove punctuation, and expand common pharmacy abbreviations."""
+    lowered = text.strip().lower()
+    cleaned = _PUNCT_RE.sub(" ", lowered)
+    tokens = [_ABBREVIATIONS.get(tok, tok) for tok in cleaned.split()]
+    return " ".join(tokens)
+
+
+class DrugIndex:
+    """In-memory index of reference drugs for fast exact and fuzzy brand matching."""
+
+    def __init__(self, drugs: list[IndexedDrug]) -> None:
+        self._drugs = drugs
+        self._by_norm_name: dict[str, IndexedDrug] = {}
+        self._norm_names: list[str] = []
+        for d in drugs:
+            if d.normalised_name not in self._by_norm_name:
+                self._by_norm_name[d.normalised_name] = d
+                self._norm_names.append(d.normalised_name)
+
+    @classmethod
+    def from_session(cls, session: Session) -> "DrugIndex":
+        """Load all Drug rows once into memory."""
+        stmt = select(
+            Drug.id,
+            Drug.brand_name,
+            Drug.composition,
+            Drug.strength,
+            Drug.form,
+            Drug.mrp,
+            Drug.units_per_pack,
+            Drug.unit_type,
+            Drug.mrp_per_unit,
+        )
+        rows = session.execute(stmt).all()
+        indexed = [
+            IndexedDrug(
+                id=row.id,
+                brand_name=row.brand_name,
+                normalised_name=normalise_bill_drug_name(row.brand_name),
+                composition=row.composition,
+                strength=row.strength,
+                form=row.form,
+                mrp=row.mrp,
+                units_per_pack=row.units_per_pack,
+                unit_type=row.unit_type,
+                mrp_per_unit=row.mrp_per_unit,
+            )
+            for row in rows
+        ]
+        return cls(indexed)
+
+    def match(self, name_on_bill: str) -> MatchResult | None:
+        """Return the best MatchResult with score >= DRUG_MATCH_THRESHOLD, or None."""
+        norm_query = normalise_bill_drug_name(name_on_bill)
+        if not norm_query or not self._norm_names:
+            return None
+
+        exact = self._by_norm_name.get(norm_query)
+        if exact is not None:
+            return MatchResult(
+                drug_match=DrugMatch(
+                    drug_id=str(exact.id),
+                    composition=exact.composition or "",
+                    strength=exact.strength or "",
+                    form=exact.form or "",
+                    match_score=1.0,
+                ),
+                drug=exact,
+            )
+
+        best = process.extractOne(
+            norm_query,
+            self._norm_names,
+            scorer=fuzz.token_sort_ratio,
+            score_cutoff=DRUG_MATCH_THRESHOLD * 100.0,
+        )
+        if best is None:
+            return None
+
+        matched_name, raw_score, _ = best
+        score = round(raw_score / 100.0, 4)
+        if score < DRUG_MATCH_THRESHOLD:
+            return None
+
+        drug = self._by_norm_name[matched_name]
+        return MatchResult(
+            drug_match=DrugMatch(
+                drug_id=str(drug.id),
+                composition=drug.composition or "",
+                strength=drug.strength or "",
+                form=drug.form or "",
+                match_score=score,
+            ),
+            drug=drug,
+        )
+
+
+def match_drug(
+    name_on_bill: str,
+    session: Session,
+    index: DrugIndex | None = None,
+) -> DrugMatch | None:
+    """Match a bill line's medicine name against the drugs table."""
+    active_index = index if index is not None else DrugIndex.from_session(session)
+    result = active_index.match(name_on_bill)
+    return result.drug_match if result is not None else None
+
+
+def resolve_unit_mrp(drug: IndexedDrug, billed_unit_price: Decimal) -> UnitResolution:
+    """Decide whether billed_unit_price is per pack, per unit, or unclear."""
+    if drug.mrp is not None and (_HALF * drug.mrp) <= billed_unit_price <= (_DOUBLE * drug.mrp):
+        return UnitResolution(
+            interpretation="per_pack",
+            reference_mrp=drug.mrp.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP),
+        )
+
+    if (
+        drug.mrp_per_unit is not None
+        and (_HALF * drug.mrp_per_unit) <= billed_unit_price <= (_DOUBLE * drug.mrp_per_unit)
+    ):
+        return UnitResolution(
+            interpretation="per_unit",
+            reference_mrp=drug.mrp_per_unit.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP),
+        )
+
+    return UnitResolution(interpretation="unclear", reference_mrp=None)
+
+
+def find_cheapest_generic(
+    composition: str,
+    session: Session,
+) -> GenericOption | None:
+    """Find the cheapest Jan Aushadhi generic matching the canonical composition."""
+    if not composition:
+        return None
+
+    stmt = (
+        select(Generic)
+        .where(Generic.generic_name == composition, Generic.mrp.is_not(None))
+        .order_by(Generic.mrp.asc())
+        .limit(1)
+    )
+    row = session.scalar(stmt)
+    if row is None or row.mrp is None:
+        return None
+
+    return GenericOption(
+        drug_code=row.drug_code,
+        generic_name=row.generic_name,
+        strength=row.strength or "",
+        unit_price=row.mrp,
+        source_version=row.source_version,
+    )

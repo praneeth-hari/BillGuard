@@ -1,4 +1,4 @@
-"""Shared text, money, and strength normalisation helpers for data ingestion."""
+"""Shared text, money, strength, composition, and pack-size helpers for data ingestion."""
 
 import re
 from collections import Counter
@@ -15,6 +15,55 @@ _STRENGTH_TOKEN_RE = re.compile(
 _STRENGTH_EXTRACT_RE = re.compile(
     r"(\d+(?:\.\d+)?\s*(?:mcg|µg|ug|mg|gms?|g|ml|l|iu|%)"
     r"(?:\s*[/+]\s*\d+(?:\.\d+)?\s*(?:mcg|µg|ug|mg|gms?|g|ml|l|iu|%))*)",
+    re.IGNORECASE,
+)
+
+_DOSAGE_NOISE_RE = re.compile(
+    r"\b(?:tablets?|tabs?|capsules?|caps?|syrups?|injections?|inj|ip|bp|usp)\b",
+    re.IGNORECASE,
+)
+
+_PACK_CONTAINERS = frozenset({"vial", "ampoule", "bottle", "tube", "sachet", "strip", "box", "pack"})
+_UNIT_ALIASES: dict[str, str] = {
+    "tablet": "tablet",
+    "tablets": "tablet",
+    "tab": "tablet",
+    "tabs": "tablet",
+    "capsule": "capsule",
+    "capsules": "capsule",
+    "cap": "capsule",
+    "caps": "capsule",
+    "ml": "ml",
+    "gm": "gm",
+    "gms": "gm",
+    "g": "gm",
+    "gram": "gm",
+    "grams": "gm",
+    "vial": "vial",
+    "vials": "vial",
+    "ampoule": "ampoule",
+    "ampoules": "ampoule",
+    "sachet": "sachet",
+    "sachets": "sachet",
+    "bottle": "bottle",
+    "bottles": "bottle",
+    "tube": "tube",
+    "tubes": "tube",
+    "drop": "drop",
+    "drops": "drop",
+    "respule": "respule",
+    "respules": "respule",
+    "suppository": "suppository",
+    "suppositories": "suppository",
+    "unit": "unit",
+    "units": "unit",
+    "pc": "unit",
+    "pcs": "unit",
+    "piece": "unit",
+    "pieces": "unit",
+}
+_PACK_RE = re.compile(
+    r"(?:^(?P<container>[a-z]+)\s+of\s+)?(?P<qty>\d+)\s*(?P<unit>[a-z]+)?",
     re.IGNORECASE,
 )
 
@@ -133,3 +182,71 @@ def parse_strength(text: str | None) -> str | None:
     expr = re.sub(r"\s*/\s*", "/", expr)
     expr = re.sub(r"\s*\+\s*", " + ", expr)
     return " ".join(expr.split())
+
+
+def parse_composition_and_strength(
+    text: str | None,
+    strip_dosage_words: bool = False,
+) -> tuple[str | None, str | None]:
+    """Normalise composition into alphabetically sorted ingredients with strengths."""
+    if text is None:
+        return None, None
+    cleaned = " ".join(text.strip().split())
+    if not cleaned:
+        return None, None
+
+    parts = [p.strip() for p in cleaned.split("+") if p.strip()]
+    if not parts:
+        return None, None
+
+    parsed_items: list[tuple[str, str | None]] = []
+    for part in parts:
+        strength = parse_strength(part)
+        name_part = _STRENGTH_EXTRACT_RE.sub("", part)
+        if strip_dosage_words:
+            name_part = _DOSAGE_NOISE_RE.sub("", name_part)
+        name_part = re.sub(r"[()\[\],]", " ", name_part)
+        name_norm = normalise_text(name_part)
+        if not name_norm and strength is None:
+            continue
+        parsed_items.append((name_norm, strength))
+
+    if not parsed_items:
+        return None, None
+
+    parsed_items.sort(key=lambda item: (item[0], item[1] or ""))
+    comp_parts = [
+        f"{name} {strength}".strip() if strength else name
+        for name, strength in parsed_items
+    ]
+    strength_parts = [strength for _, strength in parsed_items if strength]
+
+    composition = " + ".join(comp_parts)
+    combined_strength = " + ".join(strength_parts) if strength_parts else None
+    return composition, combined_strength
+
+
+def parse_pack_size(label: str | None) -> tuple[int | None, str | None]:
+    """Parse pack size labels into (units_per_pack, unit_type)."""
+    cleaned = clean_optional_text(label)
+    if cleaned is None:
+        return None, None
+
+    match = _PACK_RE.search(cleaned)
+    if match is None:
+        return None, None
+
+    qty = int(match.group("qty"))
+    if qty <= 0:
+        return None, None
+
+    raw_unit = (match.group("unit") or "").lower()
+    raw_container = (match.group("container") or "").lower()
+
+    unit_type = _UNIT_ALIASES.get(raw_unit)
+    if unit_type is None and raw_container in _PACK_CONTAINERS:
+        unit_type = _UNIT_ALIASES.get(raw_container, raw_container)
+    if unit_type is None and raw_unit:
+        unit_type = raw_unit
+
+    return qty, unit_type

@@ -1,0 +1,24 @@
+{
+  "bill_total": "110.00",
+  "tax_total": "0.00",
+  "discount_total": "0.00",
+  "gst_rate": "0.12",
+  "items": [
+    {
+      "name": "Azithralll 50000 Xyz",
+      "qty": 1,
+      "unit_price": "100.00",
+      "amount": "100.00",
+      "batch": "AZ2601",
+      "date": "2026-11-15"
+    },
+    {
+      "name": "Dolo 650 Tablet",
+      "qty": 1,
+      "unit_price": "10.00",
+      "amount": "10.00",
+      "batch": "DL2609",
+      "date": "2026-11-15"
+    }
+  ]
+}

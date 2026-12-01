@@ -73,10 +73,13 @@ def test_ingest_medicines_loads_and_is_idempotent(db_session: Session) -> None:
 
     augmentin = drugs[0]
     assert augmentin.brand_name == "Augmentin 625 Duo Tablet"
-    assert augmentin.composition == "Amoxycillin (500mg) + Clavulanic Acid (125mg)"
-    assert augmentin.strength == "500 mg"
+    assert augmentin.composition == "amoxycillin 500 mg + clavulanic acid 125 mg"
+    assert augmentin.strength == "500 mg + 125 mg"
     assert augmentin.form == "tablet"
+    assert augmentin.units_per_pack == 10
+    assert augmentin.unit_type == "tablet"
     assert augmentin.mrp == Decimal("223.42")
+    assert augmentin.mrp_per_unit == Decimal("22.3420")
     assert augmentin.source_version == "imd-test-v1"
 
     dolo = drugs[1]
@@ -118,7 +121,7 @@ def test_ingest_generics_pdf_handles_multipage_and_wrapped_rows(
     assert rows[0].mrp == Decimal("11.0000")
 
     assert rows[1].drug_code == "PMBJP-002"
-    assert "Clavulanate Tablets 625mg" in rows[1].generic_name
+    assert rows[1].generic_name == "amoxycillin and potassium clavulanate 625 mg"
     assert rows[1].strength == "625 mg"
     assert rows[1].mrp == Decimal("45.5000")
 

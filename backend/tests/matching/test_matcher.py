@@ -1,0 +1,145 @@
+"""Unit tests for drug matching, unit resolution, and generic lookup."""
+
+from collections.abc import Generator
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.db import Base
+from app.models import Drug, Generic
+from pipeline.matching.matcher import (
+    IndexedDrug,
+    find_cheapest_generic,
+    match_drug,
+    resolve_unit_mrp,
+)
+
+
+@pytest.fixture()
+def db_session() -> Generator[Session, None, None]:
+    """Create a small in-memory SQLite fixture database for matching tests."""
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    session = session_factory()
+    try:
+        session.add_all(
+            [
+                Drug(
+                    brand_name="Dolo 650 Tablet",
+                    composition="paracetamol 650 mg",
+                    strength="650 mg",
+                    form="tablet",
+                    pack_size="strip of 15 tablets",
+                    units_per_pack=15,
+                    unit_type="tablet",
+                    mrp=Decimal("34.27"),
+                    mrp_per_unit=Decimal("2.2847"),
+                    manufacturer="Micro Labs Ltd",
+                    source_version="test-v1",
+                ),
+                Drug(
+                    brand_name="Augmentin 625 Duo Tablet",
+                    composition="amoxycillin 500 mg + clavulanic acid 125 mg",
+                    strength="500 mg + 125 mg",
+                    form="tablet",
+                    pack_size="strip of 10 tablets",
+                    units_per_pack=10,
+                    unit_type="tablet",
+                    mrp=Decimal("223.42"),
+                    mrp_per_unit=Decimal("22.3420"),
+                    manufacturer="GSK",
+                    source_version="test-v1",
+                ),
+            ]
+        )
+        session.add_all(
+            [
+                Generic(
+                    drug_code="PMBJP-101",
+                    generic_name="paracetamol 650 mg",
+                    strength="650 mg",
+                    unit_size="10's",
+                    mrp=Decimal("12.0000"),
+                    source_version="pmbjp-v1",
+                ),
+                Generic(
+                    drug_code="PMBJP-102",
+                    generic_name="paracetamol 650 mg",
+                    strength="650 mg",
+                    unit_size="10's",
+                    mrp=Decimal("9.5000"),
+                    source_version="pmbjp-v1",
+                ),
+            ]
+        )
+        session.commit()
+        yield session
+    finally:
+        session.close()
+        engine.dispose()
+
+
+def test_match_drug_exact_abbreviation_misspelling_and_below_threshold(
+    db_session: Session,
+) -> None:
+    """match_drug handles exact, abbreviation expansion, misspelling, and threshold."""
+    exact = match_drug("Dolo 650 Tablet", db_session)
+    assert exact is not None
+    assert exact.match_score == 1.0
+    assert exact.composition == "paracetamol 650 mg"
+
+    abbrev = match_drug("Tab. Dolo 650", db_session)
+    assert abbrev is not None
+    assert abbrev.match_score == 1.0
+
+    misspelled = match_drug("Augmentn 625 Duo Tablet", db_session)
+    assert misspelled is not None
+    assert misspelled.match_score >= 0.85
+    assert "amoxycillin" in misspelled.composition
+
+    unmatched = match_drug("Completely Unknown XYZ 999", db_session)
+    assert unmatched is None
+
+
+def test_resolve_unit_mrp_per_pack_per_unit_and_unclear_boundaries() -> None:
+    """resolve_unit_mrp classifies per_pack, per_unit, and unclear with 0.5x/2x boundaries."""
+    drug = IndexedDrug(
+        id=1,
+        brand_name="Sample Tablet",
+        normalised_name="sample tablet",
+        composition="paracetamol 500 mg",
+        strength="500 mg",
+        form="tablet",
+        mrp=Decimal("100.00"),
+        units_per_pack=10,
+        unit_type="tablet",
+        mrp_per_unit=Decimal("10.0000"),
+    )
+
+    # Exact 0.5x and 2x pack MRP boundaries -> per_pack
+    assert resolve_unit_mrp(drug, Decimal("50.00")).interpretation == "per_pack"
+    assert resolve_unit_mrp(drug, Decimal("200.00")).interpretation == "per_pack"
+    assert resolve_unit_mrp(drug, Decimal("120.00")).reference_mrp == Decimal("100.00")
+
+    # Exact 0.5x and 2x unit MRP boundaries -> per_unit
+    assert resolve_unit_mrp(drug, Decimal("5.00")).interpretation == "per_unit"
+    assert resolve_unit_mrp(drug, Decimal("20.00")).interpretation == "per_unit"
+    assert resolve_unit_mrp(drug, Decimal("12.00")).reference_mrp == Decimal("10.00")
+
+    # Outside both ranges (between 20.01 and 49.99, or < 5, or > 200) -> unclear
+    unclear_mid = resolve_unit_mrp(drug, Decimal("35.00"))
+    assert unclear_mid.interpretation == "unclear"
+    assert unclear_mid.reference_mrp is None
+    assert resolve_unit_mrp(drug, Decimal("4.99")).interpretation == "unclear"
+    assert resolve_unit_mrp(drug, Decimal("200.01")).interpretation == "unclear"
+
+
+def test_find_cheapest_generic_returns_lowest_mrp(db_session: Session) -> None:
+    """find_cheapest_generic returns the cheapest matching Jan Aushadhi option."""
+    option = find_cheapest_generic("paracetamol 650 mg", db_session)
+    assert option is not None
+    assert option.drug_code == "PMBJP-102"
+    assert option.unit_price == Decimal("9.5000")

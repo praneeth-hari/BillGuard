@@ -108,7 +108,10 @@ class Drug(Base):
     strength: Mapped[str | None] = mapped_column(String(128), nullable=True)
     form: Mapped[str | None] = mapped_column(String(64), nullable=True)
     pack_size: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    units_per_pack: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    unit_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     mrp: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    mrp_per_unit: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
     manufacturer: Mapped[str | None] = mapped_column(String(255), nullable=True)
     source_version: Mapped[str] = mapped_column(String(64), nullable=False)
 

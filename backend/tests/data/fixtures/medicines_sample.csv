@@ -1,0 +1,5 @@
+id,name,price,Is_discontinued,manufacturer_name,type,pack_size_label,short_composition1,short_composition2,salt_composition
+1,Augmentin 625 Duo Tablet,223.42,FALSE,Glaxo SmithKline Pharmaceuticals Ltd,allopathy,strip of 10 tablets,Amoxycillin  (500mg) ,  Clavulanic Acid (125mg),Amoxycillin  (500mg) +  Clavulanic Acid (125mg)
+2,Dolo 650 Tablet,"Rs. 33.76",FALSE,Micro Labs Ltd,allopathy,strip of 15 tablets,Paracetamol (650mg),,Paracetamol (650mg)
+3,Minimal Brand Only,,,,,,
+4,,50.00,FALSE,Missing Brand Co,allopathy,strip of 10 tablets,Paracetamol (500mg),,

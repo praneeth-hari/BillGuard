@@ -32,3 +32,11 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Downloaded reference data and local dev databases
+backend/data/raw/*
+!backend/data/raw/.gitkeep
+!backend/data/raw/README.md
+*.sqlite
+*.sqlite3
+*.db

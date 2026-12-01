@@ -15,6 +15,7 @@ dependencies = [
     "psycopg[binary]",
     "pydantic-settings",
     "redis",
+    "pdfplumber",
 ]
 
 [project.optional-dependencies]
@@ -22,6 +23,7 @@ dev = [
     "pytest",
     "httpx",
     "ruff",
+    "reportlab",
 ]
 
 [tool.setuptools.packages.find]

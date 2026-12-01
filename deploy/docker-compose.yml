@@ -13,6 +13,7 @@ services:
       CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
     volumes:
       - uploads_data:/data/uploads
+      - ../backend/data/raw:/data/raw:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -31,6 +32,7 @@ services:
       CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
     volumes:
       - uploads_data:/data/uploads
+      - ../backend/data/raw:/data/raw:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,6 +51,7 @@ services:
       CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
     volumes:
       - uploads_data:/data/uploads
+      - ../backend/data/raw:/data/raw:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -82,6 +85,17 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
 
 volumes:
   postgres_data:

@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "uploads"
     RATE_LIMIT_PER_MINUTE: int = 10
     CELERY_TASK_ALWAYS_EAGER: bool = False
+    ENABLE_COMPLAINT_LLM_POLISH: bool = False
+    CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 
 
 settings = Settings()

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from statistics import median
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pypdfium2 as pdfium
@@ -137,19 +137,28 @@ def group_boxes_into_rows(boxes: list[OcrBox], page: int = 1) -> list[OcrRow]:
     return rows
 
 
-def preprocess_image(img: Image.Image) -> Image.Image:
-    """Upscale 2x (Lanczos) if shorter side < 1500px, convert to grayscale, and autocontrast."""
+PreprocessMode = Literal["off", "upscale", "autocontrast", "adaptive"]
+
+
+def upscale_image(img: Image.Image) -> Image.Image:
+    """Upscale image 2x (Lanczos) if its shorter side is < 1500px."""
     w, h = img.size
-    out = img
     if min(w, h) < 1500:
-        out = out.resize((w * 2, h * 2), Image.Resampling.LANCZOS)
+        return img.resize((w * 2, h * 2), Image.Resampling.LANCZOS)
+    return img
+
+
+def preprocess_image(img: Image.Image, autocontrast: bool = True) -> Image.Image:
+    """Upscale 2x (Lanczos) if shorter side < 1500px, convert to grayscale, optional autocontrast."""
+    out = upscale_image(img)
     gray = out.convert("L")
-    return ImageOps.autocontrast(gray, cutoff=1)
+    if autocontrast:
+        return ImageOps.autocontrast(gray, cutoff=1)
+    return gray
 
 
-def _ocr_pil_image(image: Image.Image, page: int = 1, preprocess: bool = True) -> list[OcrRow]:
+def _run_ocr_on_prepared(prepared: Image.Image, page: int = 1) -> list[OcrRow]:
     ocr = _get_ocr()
-    prepared = preprocess_image(image) if preprocess else image
     rgb = prepared.convert("RGB")
     raw, _ = ocr(np.array(rgb))
     boxes = _to_ocr_boxes(raw)
@@ -162,7 +171,43 @@ def _ocr_pil_image(image: Image.Image, page: int = 1, preprocess: bool = True) -
     return group_boxes_into_rows(boxes, page=page)
 
 
-def run_ocr(file_path: Path, preprocess: bool = True) -> list[OcrRow]:
+def _mean_confidence(rows: list[OcrRow]) -> float:
+    if not rows:
+        return 0.0
+    return sum(r.confidence for r in rows) / len(rows)
+
+
+def _ocr_pil_image(
+    image: Image.Image,
+    page: int = 1,
+    preprocess: bool = True,
+    preprocess_mode: PreprocessMode | None = None,
+) -> list[OcrRow]:
+    mode: PreprocessMode = (
+        preprocess_mode
+        if preprocess_mode is not None
+        else ("autocontrast" if preprocess else "off")
+    )
+    if mode == "off":
+        return _run_ocr_on_prepared(image, page=page)
+    if mode == "upscale":
+        return _run_ocr_on_prepared(upscale_image(image), page=page)
+    if mode == "autocontrast":
+        return _run_ocr_on_prepared(preprocess_image(image, autocontrast=True), page=page)
+
+    # adaptive: run upscale-only first; if mean row confidence < 0.85, try autocontrast too
+    rows_up = _run_ocr_on_prepared(upscale_image(image), page=page)
+    if _mean_confidence(rows_up) >= 0.85:
+        return rows_up
+    rows_ac = _run_ocr_on_prepared(preprocess_image(image, autocontrast=True), page=page)
+    return rows_ac if _mean_confidence(rows_ac) > _mean_confidence(rows_up) else rows_up
+
+
+def run_ocr(
+    file_path: Path,
+    preprocess: bool = True,
+    preprocess_mode: PreprocessMode | None = None,
+) -> list[OcrRow]:
     """Run RapidOCR on an image (PNG/JPG) or PDF and return grouped OcrRows."""
     if file_path.suffix.lower() == ".pdf":
         all_rows: list[OcrRow] = []
@@ -171,10 +216,22 @@ def run_ocr(file_path: Path, preprocess: bool = True) -> list[OcrRow]:
             for idx in range(len(pdf)):
                 page = pdf[idx]
                 pil_img = page.render(scale=200 / 72).to_pil()
-                all_rows.extend(_ocr_pil_image(pil_img, page=idx + 1, preprocess=preprocess))
+                all_rows.extend(
+                    _ocr_pil_image(
+                        pil_img,
+                        page=idx + 1,
+                        preprocess=preprocess,
+                        preprocess_mode=preprocess_mode,
+                    )
+                )
         finally:
             pdf.close()
         return all_rows
 
     with Image.open(file_path) as img:
-        return _ocr_pil_image(img, page=1, preprocess=preprocess)
+        return _ocr_pil_image(
+            img,
+            page=1,
+            preprocess=preprocess,
+            preprocess_mode=preprocess_mode,
+        )

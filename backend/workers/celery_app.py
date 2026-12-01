@@ -21,9 +21,9 @@ celery_app.conf.update(
     timezone="UTC",
     enable_utc=True,
     beat_schedule={
-        "delete-expired-uploads-hourly": {
+        "delete-expired-uploads-every-15m": {
             "task": "workers.tasks.delete_expired_uploads",
-            "schedule": crontab(minute=0),
+            "schedule": crontab(minute="*/15"),
         }
     },
 )

@@ -3,11 +3,13 @@
 import time
 from collections import defaultdict, deque
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.complaints.service import generate_and_save_complaint
 from app.config import settings
 from app.db import get_db
 from app.models import Bill
@@ -146,4 +148,42 @@ def get_bill(bill_id: int, db: Annotated[Session, Depends(get_db)]) -> dict[str,
         "flags": flags,
         "created_at": bill.created_at.isoformat(),
         "expires_at": bill.expires_at.isoformat(),
+    }
+
+
+class ComplaintRequest(BaseModel):
+    """Request payload for generating a complaint draft."""
+
+    language: Literal["en", "hi", "te"]
+    polish: bool | None = None
+
+
+@router.post("/{bill_id}/complaint")
+def create_complaint(
+    bill_id: int,
+    payload: ComplaintRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Generate and persist a grounded complaint or clarification draft for a finished bill."""
+    bill = db.get(Bill, bill_id)
+    if bill is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bill not found.")
+    if bill.status != "done":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Complaint drafts are only available once the bill audit is done.",
+        )
+
+    complaint = generate_and_save_complaint(
+        db,
+        bill,
+        payload.language,
+        polish=payload.polish,
+    )
+    return {
+        "id": complaint.id,
+        "bill_id": complaint.bill_id,
+        "language": complaint.language,
+        "body": complaint.body,
+        "created_at": complaint.created_at.isoformat(),
     }

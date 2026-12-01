@@ -1,0 +1,61 @@
+export type BillStatus =
+  | "uploaded"
+  | "queued"
+  | "ocr"
+  | "extracting"
+  | "matching"
+  | "checking"
+  | "done"
+  | "failed";
+
+export type FlagSeverity = "overcharge" | "review" | "info" | "couldnt_verify";
+
+export interface LineItem {
+  id: number;
+  line_no: number;
+  raw_text: string;
+  name: string;
+  qty: string;
+  unit_price: string;
+  amount: string;
+  mrp: string | null;
+  batch: string | null;
+  item_date: string | null;
+  confidence: number;
+  drug_id: number | null;
+  match_score: number | null;
+}
+
+export interface BillFlag {
+  id: number;
+  line_item_id: number | null;
+  check: string;
+  severity: FlagSeverity;
+  amount: string | null;
+  evidence: Record<string, unknown>;
+  confidence: number;
+  message: string;
+}
+
+export interface BillResult {
+  bill_id: number;
+  status: BillStatus;
+  ocr_confidence: number | null;
+  total_billed: string | null;
+  total_possible_overcharge: string | null;
+  couldnt_verify_count: number;
+  line_items: LineItem[];
+  flags: BillFlag[];
+  created_at: string;
+  expires_at: string;
+}
+
+export type ComplaintLanguage = "en" | "hi" | "te";
+
+export interface ComplaintResponse {
+  id: number;
+  bill_id: number;
+  language: ComplaintLanguage;
+  body: string;
+  created_at: string;
+}

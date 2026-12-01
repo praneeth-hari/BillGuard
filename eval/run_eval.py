@@ -14,30 +14,38 @@ from sqlalchemy.orm import sessionmaker
 from pipeline.cli import check_bill_image
 from pipeline.extraction.extractor import ExtractedLine
 from pipeline.matching.matcher import DrugIndex, normalise_bill_drug_name
+from pipeline.ocr.engine import PreprocessMode
 
 
 def _align_lines(
     gt_items: list[dict],
     ext_items: list[ExtractedLine],
 ) -> dict[int, ExtractedLine]:
-    """Greedy 1-to-1 alignment from 1-based gt line_no to best-matching ExtractedLine."""
+    """Greedy 1-to-1 alignment by (name, qty, amount, line order)."""
     candidates: list[tuple[float, int, int]] = []
     for gt_idx, gt_item in enumerate(gt_items, start=1):
         gt_norm = normalise_bill_drug_name(gt_item["name"])
+        gt_qty = Decimal(str(gt_item["qty"]))
+        gt_amt = Decimal(str(gt_item["amount"]))
         for ext_idx, ext_item in enumerate(ext_items):
             ext_norm = normalise_bill_drug_name(ext_item.name)
-            score = fuzz.token_sort_ratio(gt_norm, ext_norm)
-            candidates.append((score, gt_idx, ext_idx))
+            name_score = fuzz.token_sort_ratio(gt_norm, ext_norm)
+            if name_score < 50.0:
+                continue
+            qty_bonus = 20.0 if ext_item.qty == gt_qty else 0.0
+            amt_bonus = 20.0 if ext_item.amount == gt_amt else 0.0
+            order_penalty = 0.5 * abs(gt_idx - ext_item.line_no)
+            total_score = name_score + qty_bonus + amt_bonus - order_penalty
+            candidates.append((total_score, gt_idx, ext_idx))
 
     candidates.sort(reverse=True)
     aligned: dict[int, ExtractedLine] = {}
     used_ext: set[int] = set()
-    for score, gt_idx, ext_idx in candidates:
+    for _, gt_idx, ext_idx in candidates:
         if gt_idx in aligned or ext_idx in used_ext:
             continue
-        if score >= 50.0:
-            aligned[gt_idx] = ext_items[ext_idx]
-            used_ext.add(ext_idx)
+        aligned[gt_idx] = ext_items[ext_idx]
+        used_ext.add(ext_idx)
     return aligned
 
 
@@ -47,6 +55,7 @@ def run_evaluation(
     out_md: Path,
     use_llm_fallback: bool = False,
     preprocess: bool = True,
+    preprocess_mode: PreprocessMode | None = None,
 ) -> str:
     """Evaluate check-image on all bill_*.png files in bills_dir and write results to out_md."""
     engine = create_engine(f"sqlite:///{db_path.resolve()}")
@@ -77,6 +86,7 @@ def run_evaluation(
                 index=index,
                 use_llm_fallback=use_llm_fallback,
                 preprocess=preprocess,
+                preprocess_mode=preprocess_mode,
             )
 
             aligned = _align_lines(gt_items, extraction.items)
@@ -181,11 +191,12 @@ def run_evaluation(
         (total_false_alarm_flags / total_alarm_flags * 100.0) if total_alarm_flags else 0.0
     )
 
+    mode_label = preprocess_mode or ("adaptive" if preprocess else "off")
     md_lines = [
         "# BillGuard Image Evaluation Results",
         "",
         f"- **Bills evaluated:** {len(bill_jsons)}",
-        f"- **Preprocessing:** {'enabled' if preprocess else 'disabled'}",
+        f"- **Preprocessing:** {mode_label}",
         f"- **LLM fallback:** {'enabled' if use_llm_fallback else 'disabled'}",
         f"- **Average time per bill:** {avg_sec:.2f}s (total {elapsed:.1f}s)",
         f"- **Overall extraction accuracy:** {total_ok_lines}/{total_gt_lines} ({ext_pct:.1f}%)",
@@ -240,6 +251,11 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("eval/results/latest.md"))
     parser.add_argument("--llm-fallback", action="store_true")
     parser.add_argument("--no-preprocess", action="store_true")
+    parser.add_argument(
+        "--preprocess-mode",
+        choices=["off", "upscale", "autocontrast", "adaptive"],
+        default=None,
+    )
     args = parser.parse_args()
     print(
         run_evaluation(
@@ -248,6 +264,7 @@ def main() -> None:
             args.out,
             use_llm_fallback=args.llm_fallback,
             preprocess=not args.no_preprocess,
+            preprocess_mode=args.preprocess_mode,
         )
     )
 

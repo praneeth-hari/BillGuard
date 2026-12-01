@@ -108,6 +108,11 @@ def test_upload_synthetic_bill_and_get_results(test_env: sessionmaker[Session]) 
     assert isinstance(data["flags"], list)
     assert "couldnt_verify_count" in data
 
+    with test_env() as s:
+        events = s.scalars(select(JobEvent).where(JobEvent.bill_id == bill_id)).all()
+        completed_stages = [e.stage for e in events if e.status == "completed"]
+        assert completed_stages == ["ocr", "extracting", "matching", "checking"]
+
 
 def test_upload_validation_and_rate_limit(test_env: sessionmaker[Session]) -> None:
     """Wrong file type -> 400, >10 MB -> 413, rate limit -> 429, unknown GET -> 404."""

@@ -1,0 +1,17 @@
+{
+  "name": "BillGuard",
+  "short_name": "BillGuard",
+  "description": "Audit Indian hospital and pharmacy bills against official reference prices.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fa",
+  "theme_color": "#0f4c5c",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

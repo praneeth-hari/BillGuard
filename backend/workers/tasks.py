@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.models import Bill, Flag, JobEvent, LineItem
 from app.storage import delete_upload, get_upload_path
-from pipeline.cli import check_bill_data, extraction_to_bill_dict
+from pipeline.cli import extraction_to_bill_dict, match_bill_data, run_rules_on_matched
 from pipeline.extraction.extractor import extract_bill_from_ocr
 from pipeline.ocr.engine import run_ocr
 from workers.celery_app import celery_app
@@ -61,7 +61,7 @@ def audit_bill(self: Any, bill_id: int) -> dict[str, Any]:
             current_event.finished_at = _utc_now()
             session.commit()
 
-            # Stage 3: matching & Stage 4: checking
+            # Stage 3: matching
             bill.status = "matching"
             current_event = JobEvent(
                 bill_id=bill.id, stage="matching", status="started", started_at=_utc_now()
@@ -69,10 +69,20 @@ def audit_bill(self: Any, bill_id: int) -> dict[str, Any]:
             session.add(current_event)
             session.commit()
 
-            # Matching + checking run together via check_bill_data
+            (
+                context,
+                ceiling_lookup,
+                generic_lookup,
+                unit_interpretations,
+                ceiling_conversions,
+                recovered_fields,
+                extra_unverified,
+            ) = match_bill_data(bill_data, session)
             current_event.status = "completed"
             current_event.finished_at = _utc_now()
+            session.commit()
 
+            # Stage 4: checking
             bill.status = "checking"
             current_event = JobEvent(
                 bill_id=bill.id, stage="checking", status="started", started_at=_utc_now()
@@ -80,7 +90,15 @@ def audit_bill(self: Any, bill_id: int) -> dict[str, Any]:
             session.add(current_event)
             session.commit()
 
-            rule_items, rule_flags, total_overcharge = check_bill_data(bill_data, session)
+            rule_items, rule_flags, total_overcharge = run_rules_on_matched(
+                context,
+                ceiling_lookup,
+                generic_lookup,
+                unit_interpretations,
+                ceiling_conversions,
+                recovered_fields,
+                extra_unverified,
+            )
 
             # Clear any partial rows from a prior retry before persisting
             bill.line_items.clear()

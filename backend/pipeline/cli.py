@@ -19,7 +19,7 @@ from pipeline.matching.matcher import (
     find_cheapest_generic,
     select_best_variant_and_unit,
 )
-from pipeline.ocr.engine import OcrRow, run_ocr
+from pipeline.ocr.engine import OcrRow, PreprocessMode, run_ocr
 from pipeline.rules.engine import run_all_checks, total_possible_overcharge
 from pipeline.rules.models import (
     BillContext,
@@ -48,12 +48,20 @@ def _to_date(val: Any) -> date | None:
     return date.fromisoformat(str(val))
 
 
-def check_bill_data(
+def match_bill_data(
     bill_data: dict[str, Any],
     session: Session,
     index: DrugIndex | None = None,
-) -> tuple[list[LineItem], list[Flag], Decimal]:
-    """Match bill items, run the rules engine, and return items, flags, and total overcharge."""
+) -> tuple[
+    BillContext,
+    dict[str, CeilingPrice],
+    dict[tuple[str, str], GenericOption],
+    dict[int, str],
+    dict[int, dict[str, Any]],
+    dict[int, str],
+    list[Flag],
+]:
+    """Match bill items against reference datasets and build BillContext."""
     drug_index = index if index is not None else DrugIndex.from_session(session)
     raw_items = bill_data.get("items", [])
 
@@ -183,7 +191,27 @@ def check_bill_data(
         has_unparsed_rows=bool(bill_data.get("has_unparsed_rows", False)),
         subtotal=_to_decimal(bill_data.get("subtotal")),
     )
+    return (
+        context,
+        ceiling_lookup,
+        generic_lookup,
+        unit_interpretations,
+        ceiling_conversions,
+        recovered_fields,
+        extra_unverified,
+    )
 
+
+def run_rules_on_matched(
+    context: BillContext,
+    ceiling_lookup: dict[str, CeilingPrice],
+    generic_lookup: dict[tuple[str, str], GenericOption],
+    unit_interpretations: dict[int, str],
+    ceiling_conversions: dict[int, dict[str, Any]],
+    recovered_fields: dict[int, str],
+    extra_unverified: list[Flag],
+) -> tuple[list[LineItem], list[Flag], Decimal]:
+    """Run deterministic rules engine on matched bill context and enrich evidence."""
     engine_flags = run_all_checks(context, ceiling_lookup, generic_lookup)
 
     enriched_flags: list[Flag] = []
@@ -216,7 +244,33 @@ def check_bill_data(
         deduped_flags.append(flag)
 
     total = total_possible_overcharge(deduped_flags)
-    return line_items, deduped_flags, total
+    return context.items, deduped_flags, total
+
+
+def check_bill_data(
+    bill_data: dict[str, Any],
+    session: Session,
+    index: DrugIndex | None = None,
+) -> tuple[list[LineItem], list[Flag], Decimal]:
+    """Match bill items, run the rules engine, and return items, flags, and total overcharge."""
+    (
+        context,
+        ceiling_lookup,
+        generic_lookup,
+        unit_interpretations,
+        ceiling_conversions,
+        recovered_fields,
+        extra_unverified,
+    ) = match_bill_data(bill_data, session, index=index)
+    return run_rules_on_matched(
+        context,
+        ceiling_lookup,
+        generic_lookup,
+        unit_interpretations,
+        ceiling_conversions,
+        recovered_fields,
+        extra_unverified,
+    )
 
 
 def format_report(
@@ -313,9 +367,10 @@ def check_bill_image(
     use_llm_fallback: bool = False,
     llm_client: LlmClient | None = None,
     preprocess: bool = True,
+    preprocess_mode: PreprocessMode | None = None,
 ) -> tuple[ExtractionResult, list[LineItem], list[Flag], Decimal]:
     """Run OCR -> extraction -> (optional LLM fallback) -> matching -> rules."""
-    ocr_rows = run_ocr(image_path, preprocess=preprocess)
+    ocr_rows = run_ocr(image_path, preprocess=preprocess, preprocess_mode=preprocess_mode)
     extraction = extract_bill_from_ocr(ocr_rows)
 
     if use_llm_fallback and extraction.unparsed_lines:

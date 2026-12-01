@@ -132,7 +132,7 @@ def test_upload_validation_and_rate_limit(test_env: sessionmaker[Session]) -> No
     settings.RATE_LIMIT_PER_MINUTE = 2
     reset_rate_limiter()
     valid_png = b"\x89PNG\r\n\x1a\n" + b"0" * 16
-    with patch("app.routers.bills.audit_bill.delay"):
+    with patch("app.routers.bills.enqueue_bill_audit"):
         assert client.post("/bills", files={"file": ("a.png", valid_png, "image/png")}).status_code == 202
         assert client.post("/bills", files={"file": ("b.png", valid_png, "image/png")}).status_code == 202
         limited = client.post("/bills", files={"file": ("c.png", valid_png, "image/png")})

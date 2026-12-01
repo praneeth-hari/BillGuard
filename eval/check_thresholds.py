@@ -16,6 +16,13 @@ def check_thresholds(
     thresholds = json.loads(thresholds_path.read_text(encoding="utf-8"))
 
     failures: list[str] = []
+    bills_evaluated = int(results["bills_evaluated"])
+    min_bills = int(thresholds["min_bills_evaluated"])
+    if bills_evaluated < min_bills:
+        failures.append(
+            f"bills_evaluated={bills_evaluated} is below min {min_bills}"
+        )
+
     clean_fa = int(results["clean_bill_false_alarm_bills"])
     max_clean_fa = int(thresholds["max_clean_bill_false_alarm_bills"])
     if clean_fa > max_clean_fa:
@@ -28,6 +35,13 @@ def check_thresholds(
     if precision < min_precision:
         failures.append(
             f"overall_overcharge_precision={precision:.4f} is below {min_precision:.4f}"
+        )
+
+    recall = float(results["overall_overcharge_recall"])
+    min_recall = float(thresholds["min_overall_overcharge_recall"])
+    if recall < min_recall:
+        failures.append(
+            f"overall_overcharge_recall={recall:.4f} is below {min_recall:.4f}"
         )
 
     ext_acc = float(results["extraction_accuracy"])

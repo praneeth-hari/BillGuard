@@ -19,7 +19,14 @@ def download_medicines(
     """Download the Indian medicine dataset CSV to dest_dir and return the file path."""
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_path = dest_dir / filename
-    urllib.request.urlretrieve(url, dest_path)
+    try:
+        urllib.request.urlretrieve(url, dest_path)
+    except Exception as exc:
+        raise RuntimeError(f"Failed to download Indian medicine dataset from {url}: {exc}") from exc
+    if not dest_path.exists() or dest_path.stat().st_size < 1024:
+        raise RuntimeError(
+            f"Downloaded Indian medicine dataset at {dest_path} is missing or unexpectedly small."
+        )
     return dest_path
 
 

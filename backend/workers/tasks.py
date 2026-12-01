@@ -1,18 +1,24 @@
-"""Celery tasks for asynchronous bill auditing and expired upload cleanup."""
+"""Celery and inline single-worker tasks for bill auditing and expired upload cleanup."""
 
+import gc
+import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
 
-from app.db import SessionLocal
+from app.config import settings
+from app.db import ReferenceSessionLocal, SessionLocal
 from app.models import Bill, Flag, JobEvent, LineItem
 from app.storage import delete_upload, get_upload_path
 from pipeline.cli import extraction_to_bill_dict, match_bill_data, run_rules_on_matched
 from pipeline.extraction.extractor import extract_bill_from_ocr
 from pipeline.ocr.engine import run_ocr
 from workers.celery_app import celery_app
+
+_INLINE_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="billguard-inline")
 
 
 def _utc_now() -> datetime:
@@ -23,13 +29,12 @@ def _safe_error(exc: Exception) -> str:
     return f"{type(exc).__name__}: {str(exc)[:200]}"
 
 
-@celery_app.task(bind=True, max_retries=3, default_retry_delay=2)
-def audit_bill(self: Any, bill_id: int) -> dict[str, Any]:
-    """Run OCR -> extracting -> matching -> checking -> done for a bill."""
+def _run_audit_attempt(bill_id: int) -> tuple[str, int | None, Exception | None]:
+    """Execute one full audit attempt; returns ('done'|'not_found'|'error', event_id, exc)."""
     with SessionLocal() as session:
         bill = session.get(Bill, bill_id)
         if bill is None:
-            return {"bill_id": bill_id, "status": "not_found"}
+            return "not_found", None, None
 
         current_event: JobEvent | None = None
         try:
@@ -57,6 +62,8 @@ def audit_bill(self: Any, bill_id: int) -> dict[str, Any]:
 
             extraction = extract_bill_from_ocr(ocr_rows)
             bill_data = extraction_to_bill_dict(extraction)
+            del ocr_rows
+            gc.collect()
             current_event.status = "completed"
             current_event.finished_at = _utc_now()
             session.commit()
@@ -69,6 +76,11 @@ def audit_bill(self: Any, bill_id: int) -> dict[str, Any]:
             session.add(current_event)
             session.commit()
 
+            if ReferenceSessionLocal is not None:
+                with ReferenceSessionLocal() as ref_session:
+                    matched_tuple = match_bill_data(bill_data, ref_session)
+            else:
+                matched_tuple = match_bill_data(bill_data, session)
             (
                 context,
                 ceiling_lookup,
@@ -77,7 +89,8 @@ def audit_bill(self: Any, bill_id: int) -> dict[str, Any]:
                 ceiling_conversions,
                 recovered_fields,
                 extra_unverified,
-            ) = match_bill_data(bill_data, session)
+            ) = matched_tuple
+            gc.collect()
             current_event.status = "completed"
             current_event.finished_at = _utc_now()
             session.commit()
@@ -119,7 +132,9 @@ def audit_bill(self: Any, bill_id: int) -> dict[str, Any]:
                     batch=ri.batch,
                     item_date=ri.item_date,
                     confidence=ri.ocr_confidence,
-                    drug_id=int(ri.match.drug_id) if ri.match and ri.match.drug_id.isdigit() else None,
+                    drug_id=int(ri.match.drug_id)
+                    if ri.match and ri.match.drug_id.isdigit()
+                    else None,
                     match_score=ri.match.match_score if ri.match else None,
                 )
                 bill.line_items.append(db_item)
@@ -154,27 +169,83 @@ def audit_bill(self: Any, bill_id: int) -> dict[str, Any]:
             current_event.status = "completed"
             current_event.finished_at = _utc_now()
             session.commit()
-
-            return {"bill_id": bill.id, "status": "done"}
-        except Exception as exc:
+            del context, ceiling_lookup, generic_lookup, rule_items, rule_flags
+            gc.collect()
+            return "done", None, None
+        except Exception as exc:  # noqa: BLE001
             session.rollback()
             err_msg = _safe_error(exc)
-            if current_event is not None and current_event.id is not None:
-                ev = session.get(JobEvent, current_event.id)
+            ev_id = current_event.id if current_event is not None else None
+            if ev_id is not None:
+                ev = session.get(JobEvent, ev_id)
                 if ev is not None:
                     ev.status = "failed"
                     ev.error = err_msg
                     ev.finished_at = _utc_now()
-            retries = getattr(self.request, "retries", 0)
-            if retries < self.max_retries:
-                session.commit()
-                raise self.retry(exc=exc, countdown=2**retries) from exc
+                    session.commit()
+            return "error", ev_id, exc
 
-            failed_bill = session.get(Bill, bill_id)
-            if failed_bill is not None:
-                failed_bill.status = "failed"
+
+def _mark_bill_failed(bill_id: int) -> None:
+    with SessionLocal() as session:
+        failed_bill = session.get(Bill, bill_id)
+        if failed_bill is not None:
+            failed_bill.status = "failed"
             session.commit()
-            return {"bill_id": bill_id, "status": "failed", "error": err_msg}
+
+
+def run_inline_audit(
+    bill_id: int,
+    *,
+    max_retries: int = 3,
+    retry_delay_base: float = 2.0,
+) -> dict[str, Any]:
+    """Run the audit pipeline inline with the same retries, job_events, and error handling."""
+    last_err = ""
+    for attempt in range(max_retries + 1):
+        outcome, _, exc = _run_audit_attempt(bill_id)
+        if outcome == "not_found":
+            return {"bill_id": bill_id, "status": "not_found"}
+        if outcome == "done":
+            return {"bill_id": bill_id, "status": "done"}
+        assert exc is not None
+        last_err = _safe_error(exc)
+        if attempt < max_retries:
+            time.sleep(retry_delay_base**attempt)
+
+    _mark_bill_failed(bill_id)
+    return {"bill_id": bill_id, "status": "failed", "error": last_err}
+
+
+def submit_inline_audit(bill_id: int) -> Future[dict[str, Any]]:
+    """Submit a bill audit to the single-worker inline executor (1 bill at a time)."""
+    return _INLINE_EXECUTOR.submit(run_inline_audit, bill_id)
+
+
+def enqueue_bill_audit(bill_id: int) -> None:
+    """Dispatch bill audit via Celery or single-worker inline executor based on TASK_RUNNER."""
+    if settings.TASK_RUNNER == "inline":
+        submit_inline_audit(bill_id)
+    else:
+        audit_bill.delay(bill_id)
+
+
+@celery_app.task(bind=True, max_retries=3, default_retry_delay=2)
+def audit_bill(self: Any, bill_id: int) -> dict[str, Any]:
+    """Run OCR -> extracting -> matching -> checking -> done for a bill."""
+    outcome, _, exc = _run_audit_attempt(bill_id)
+    if outcome == "not_found":
+        return {"bill_id": bill_id, "status": "not_found"}
+    if outcome == "done":
+        return {"bill_id": bill_id, "status": "done"}
+
+    assert exc is not None
+    retries = getattr(self.request, "retries", 0)
+    if retries < self.max_retries:
+        raise self.retry(exc=exc, countdown=2**retries) from exc
+
+    _mark_bill_failed(bill_id)
+    return {"bill_id": bill_id, "status": "failed", "error": _safe_error(exc)}
 
 
 @celery_app.task

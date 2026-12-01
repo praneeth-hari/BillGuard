@@ -20,7 +20,7 @@ from app.storage import (
     compute_sha256,
     save_upload,
 )
-from workers.tasks import audit_bill
+from workers.tasks import enqueue_bill_audit
 
 router = APIRouter(prefix="/bills", tags=["bills"])
 
@@ -49,6 +49,16 @@ def _check_rate_limit(client_ip: str) -> None:
     bucket.append(now)
 
 
+def _get_client_ip(request: Request) -> str:
+    if settings.TRUST_PROXY:
+        xff = request.headers.get("x-forwarded-for")
+        if xff:
+            first_ip = xff.split(",")[0].strip()
+            if first_ip:
+                return first_ip
+    return request.client.host if request.client else "unknown"
+
+
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
 async def upload_bill(
     request: Request,
@@ -56,7 +66,7 @@ async def upload_bill(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
     """Upload a bill image or PDF, store it, and enqueue an audit job."""
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _get_client_ip(request)
     _check_rate_limit(client_ip)
 
     data = await file.read()
@@ -88,7 +98,7 @@ async def upload_bill(
     bill.status = "queued"
     db.commit()
 
-    audit_bill.delay(bill.id)
+    enqueue_bill_audit(bill.id)
     return {"bill_id": bill.id, "status": bill.status}
 
 

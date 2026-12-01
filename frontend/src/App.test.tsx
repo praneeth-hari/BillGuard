@@ -4,6 +4,7 @@ import { App } from "./App";
 import { ComplaintScreen } from "./components/ComplaintScreen";
 import { ProgressScreen } from "./components/ProgressScreen";
 import { ResultsScreen } from "./components/ResultsScreen";
+import { UploadScreen } from "./components/UploadScreen";
 import type { BillResult } from "./types";
 
 const SAMPLE_BILL: BillResult = {
@@ -258,5 +259,47 @@ describe("ComplaintScreen", () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(draftBody));
     expect(screen.getByRole("button", { name: /Copied!/i })).toBeInTheDocument();
+  });
+});
+
+describe("UploadScreen & wake-up banner", () => {
+  it("uploads bundled sample bill when Try a sample bill is clicked", async () => {
+    const onUpload = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(new Blob(["pngdata"], { type: "image/png" }), { status: 200 }),
+    );
+
+    render(<UploadScreen onUpload={onUpload} isSubmitting={false} error={null} />);
+    fireEvent.click(screen.getByRole("button", { name: /Try a sample bill/i }));
+
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1));
+    const uploadedFile = onUpload.mock.calls[0][0] as File;
+    expect(uploadedFile.name).toBe("sample-bill.png");
+  });
+
+  it("shows wake-up banner when first API request takes more than 10s", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (input) => {
+        if (String(input).includes("sample-bill.png")) {
+          return Promise.resolve(
+            new Response(new Blob(["pngdata"], { type: "image/png" }), { status: 200 }),
+          );
+        }
+        return new Promise(() => {});
+      },
+    );
+
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Try a sample bill/i }));
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(10500);
+    });
+    expect(
+      screen.getByText(/Free demo server is waking up, this can take up to a minute\./i),
+    ).toBeInTheDocument();
   });
 });

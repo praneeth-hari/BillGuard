@@ -21,6 +21,21 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
     await onUpload(selectedFile);
   }
 
+  async function handleSampleBill() {
+    setLocalError(null);
+    try {
+      const res = await fetch("/sample-bill.png");
+      if (!res.ok) {
+        throw new Error("Could not load bundled sample bill.");
+      }
+      const blob = await res.blob();
+      const file = new File([blob], "sample-bill.png", { type: "image/png" });
+      await onUpload(file);
+    } catch (err: unknown) {
+      setLocalError(err instanceof Error ? err.message : "Could not load sample bill.");
+    }
+  }
+
   const displayError = localError ?? error;
 
   return (
@@ -79,9 +94,19 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
           </div>
         )}
 
-        <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-          {isSubmitting ? "Uploading…" : "Audit bill"}
-        </button>
+        <div className="actions-row">
+          <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+            {isSubmitting ? "Uploading…" : "Audit bill"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={isSubmitting}
+            onClick={handleSampleBill}
+          >
+            Try a sample bill
+          </button>
+        </div>
       </form>
     </section>
   );

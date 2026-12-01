@@ -7,7 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from rapidfuzz import fuzz, process
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models import CeilingPrice as DBCeilingPrice
@@ -105,6 +105,61 @@ class DrugIndex:
             Drug.unit_type,
             Drug.mrp_per_unit,
         )
+        rows = session.execute(stmt).all()
+        indexed = [
+            IndexedDrug(
+                id=row.id,
+                brand_name=row.brand_name,
+                normalised_name=normalise_bill_drug_name(row.brand_name),
+                composition=row.composition,
+                strength=row.strength,
+                form=row.form,
+                mrp=row.mrp,
+                units_per_pack=row.units_per_pack,
+                unit_type=row.unit_type,
+                mrp_per_unit=row.mrp_per_unit,
+            )
+            for row in rows
+        ]
+        return cls(indexed)
+
+    @classmethod
+    def from_session_for_names(cls, session: Session, item_names: list[str]) -> "DrugIndex":
+        """Load candidate Drug rows matching prefixes/trigrams on brand_name or composition."""
+        prefixes: set[str] = set()
+        substrings: set[str] = set()
+        for raw_name in item_names:
+            norm = normalise_bill_drug_name(raw_name)
+            parts = [p for p in norm.split() if len(p) >= 3 and not p.isdigit()]
+            if not parts:
+                continue
+            first = parts[0]
+            prefixes.add(first[:3])
+            if len(first) >= 4:
+                # Include shifted 3-char slice in case first character was misread by OCR
+                substrings.add(first[1:4])
+            for p in parts[:3]:
+                if len(p) >= 4:
+                    substrings.add(p[:5])
+
+        if not prefixes and not substrings:
+            return cls([])
+
+        filters = [Drug.brand_name.ilike(f"{pfx}%") for pfx in sorted(prefixes)]
+        for sub in sorted(substrings):
+            filters.append(Drug.brand_name.ilike(f"%{sub}%"))
+            filters.append(Drug.composition.ilike(f"%{sub}%"))
+        stmt = select(
+            Drug.id,
+            Drug.brand_name,
+            Drug.composition,
+            Drug.strength,
+            Drug.form,
+            Drug.mrp,
+            Drug.units_per_pack,
+            Drug.unit_type,
+            Drug.mrp_per_unit,
+        ).where(or_(*filters))
         rows = session.execute(stmt).all()
         indexed = [
             IndexedDrug(

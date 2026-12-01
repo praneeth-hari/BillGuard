@@ -37,6 +37,7 @@ Thumbs.db
 backend/data/raw/*
 !backend/data/raw/.gitkeep
 !backend/data/raw/README.md
+backend/uploads/
 *.sqlite
 *.sqlite3
 *.db

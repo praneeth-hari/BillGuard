@@ -6,6 +6,13 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 [![CI](https://github.com/praneeth-hari/BillGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/praneeth-hari/BillGuard/actions/workflows/ci.yml)
 
+## Live demo
+
+- **Web app:** `<your-render-web-url>` (e.g. `https://billguard-web.onrender.com`)
+- **API health:** `<your-render-api-url>/health` (e.g. `https://billguard-api.onrender.com/health`)
+
+The public demo runs in **single-container inline mode** (`TASK_RUNNER=inline` with SQLite, see [`render.yaml`](render.yaml) and [`docs/deploy.md`](docs/deploy.md)), whereas [`deploy/docker-compose.yml`](deploy/docker-compose.yml) shows the full multi-service architecture (PostgreSQL, Redis, Celery worker, Celery beat, and Nginx frontend).
+
 ## Why
 
 Patients in India rarely know whether a pharmacy or hospital bill is fair. Official reference prices exist (NPPA ceiling prices under DPCO 2013, Jan Aushadhi generic prices, printed MRPs), but checking a long bill against them by hand is slow and confusing. BillGuard does the checking and shows its working for every flag, so the user can decide what to do.

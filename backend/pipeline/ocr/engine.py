@@ -1,5 +1,6 @@
 """RapidOCR wrapper with deskewing and vertical row grouping."""
 
+import gc
 import math
 import os
 
@@ -140,16 +141,28 @@ def group_boxes_into_rows(boxes: list[OcrBox], page: int = 1) -> list[OcrRow]:
 PreprocessMode = Literal["off", "upscale", "autocontrast", "adaptive"]
 
 
-def upscale_image(img: Image.Image) -> Image.Image:
-    """Upscale image 2x (Lanczos) if its shorter side is < 1500px."""
+MAX_IMAGE_LONG_SIDE = 2400
+
+
+def _cap_longest_side(img: Image.Image, max_side: int = MAX_IMAGE_LONG_SIDE) -> Image.Image:
     w, h = img.size
-    if min(w, h) < 1500:
-        return img.resize((w * 2, h * 2), Image.Resampling.LANCZOS)
+    if max(w, h) > max_side:
+        capped = img.copy()
+        capped.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        return capped
     return img
 
 
+def upscale_image(img: Image.Image) -> Image.Image:
+    """Upscale image 2x (Lanczos) if shorter side < 1500px, capped at 2000px longest side."""
+    w, h = img.size
+    if min(w, h) < 1500:
+        img = img.resize((w * 2, h * 2), Image.Resampling.LANCZOS)
+    return _cap_longest_side(img)
+
+
 def preprocess_image(img: Image.Image, autocontrast: bool = True) -> Image.Image:
-    """Upscale 2x (Lanczos) if shorter side < 1500px, convert to grayscale, optional autocontrast."""
+    """Upscale 2x (Lanczos) if shorter side < 1500px (capped at 2000px), grayscale, autocontrast."""
     out = upscale_image(img)
     gray = out.convert("L")
     if autocontrast:
@@ -160,14 +173,21 @@ def preprocess_image(img: Image.Image, autocontrast: bool = True) -> Image.Image
 def _run_ocr_on_prepared(prepared: Image.Image, page: int = 1) -> list[OcrRow]:
     ocr = _get_ocr()
     rgb = prepared.convert("RGB")
-    raw, _ = ocr(np.array(rgb))
+    arr = np.array(rgb)
+    raw, _ = ocr(arr)
+    del arr
     boxes = _to_ocr_boxes(raw)
     deskewed, changed = deskew_image(rgb, boxes)
+    rgb.close()
     if changed:
-        raw2, _ = ocr(np.array(deskewed))
+        arr2 = np.array(deskewed)
+        raw2, _ = ocr(arr2)
+        del arr2
         boxes2 = _to_ocr_boxes(raw2)
         if boxes2:
             boxes = boxes2
+        deskewed.close()
+    gc.collect()
     return group_boxes_into_rows(boxes, page=page)
 
 

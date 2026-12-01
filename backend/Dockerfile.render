@@ -1,0 +1,37 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    OMP_NUM_THREADS=1 \
+    DATABASE_URL=sqlite:////tmp/bills.sqlite \
+    REFERENCE_DATABASE_URL=sqlite:////app/reference.sqlite \
+    UPLOAD_DIR=/tmp/uploads \
+    TASK_RUNNER=inline \
+    TRUST_PROXY=true \
+    ENABLE_LLM_FALLBACK=false \
+    ENABLE_COMPLAINT_LLM_POLISH=false
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libgl1 libglib2.0-0 && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml alembic.ini ./
+COPY alembic ./alembic
+COPY app ./app
+COPY pipeline ./pipeline
+COPY workers ./workers
+COPY data ./data
+
+RUN pip install --no-cache-dir . && \
+    python -m data.download_medicines --output /tmp/medicines.csv && \
+    python -m data.ingest medicines --file /tmp/medicines.csv --version imd-2026-12 --database-url sqlite:////app/reference.sqlite && \
+    rm -f /tmp/medicines.csv && \
+    python -m data.ingest ceiling --file data/reference/nppa_ceiling_2020-09.csv --version nppa-dpco-2020-09 --database-url sqlite:////app/reference.sqlite && \
+    chmod 444 /app/reference.sqlite
+
+EXPOSE 8000
+
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]

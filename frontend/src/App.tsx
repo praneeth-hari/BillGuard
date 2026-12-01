@@ -14,6 +14,7 @@ export function App() {
   const [status, setStatus] = useState<BillStatus>("uploaded");
   const [bill, setBill] = useState<BillResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isWakingUp, setIsWakingUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,6 +51,8 @@ export function App() {
   async function handleUpload(file: File) {
     setIsSubmitting(true);
     setError(null);
+    setIsWakingUp(false);
+    const wakeTimer = window.setTimeout(() => setIsWakingUp(true), 10000);
     try {
       const res = await uploadBill(file);
       setBillId(res.bill_id);
@@ -59,6 +62,8 @@ export function App() {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
+      window.clearTimeout(wakeTimer);
+      setIsWakingUp(false);
       setIsSubmitting(false);
     }
   }
@@ -86,6 +91,12 @@ export function App() {
       </header>
 
       <main className="app-main">
+        {isWakingUp && (
+          <div className="alert alert-warn" role="status">
+            Free demo server is waking up, this can take up to a minute.
+          </div>
+        )}
+
         {screen === "upload" && (
           <UploadScreen onUpload={handleUpload} isSubmitting={isSubmitting} error={error} />
         )}

@@ -62,7 +62,15 @@ def match_bill_data(
     list[Flag],
 ]:
     """Match bill items against reference datasets and build BillContext."""
-    drug_index = index if index is not None else DrugIndex.from_session(session)
+    if index is None:
+        item_names = [str(it.get("name", "")) for it in bill_data.get("items", []) if it.get("name")]
+        drug_index = (
+            DrugIndex.from_session_for_names(session, item_names)
+            if item_names
+            else DrugIndex([])
+        )
+    else:
+        drug_index = index
     raw_items = bill_data.get("items", [])
 
     line_items: list[LineItem] = []

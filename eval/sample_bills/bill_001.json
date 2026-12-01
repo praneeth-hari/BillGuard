@@ -1,0 +1,43 @@
+{
+  "bill_no": "BG-42-001",
+  "bill_date": "2026-11-02",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "clean",
+  "scenario": "clean",
+  "gst_rate": "0.05",
+  "subtotal": "715.15",
+  "tax_total": "35.76",
+  "discount_total": "0.00",
+  "bill_total": "750.91",
+  "items": [
+    {
+      "name": "Azulix 1 MF Tablet PR",
+      "qty": 3,
+      "unit_price": "139.50",
+      "amount": "418.50",
+      "batch": "B42011",
+      "expiry": "12/2027",
+      "date": "2026-11-02"
+    },
+    {
+      "name": "Alkasol Oral Solution",
+      "qty": 2,
+      "unit_price": "109.85",
+      "amount": "219.70",
+      "batch": "B42012",
+      "expiry": "12/2027",
+      "date": "2026-11-02"
+    },
+    {
+      "name": "Atarax 25mg Tablet",
+      "qty": 1,
+      "unit_price": "76.95",
+      "amount": "76.95",
+      "batch": "B42013",
+      "expiry": "12/2027",
+      "date": "2026-11-02"
+    }
+  ],
+  "planted_errors": []
+}

@@ -1,0 +1,58 @@
+{
+  "bill_no": "BG-42-005",
+  "bill_date": "2026-11-06",
+  "shop_name": "SAMPLE - Sunrise Demo Pharmacy",
+  "shop_address": "12 MG Road, Secunderabad, Telangana 500003",
+  "difficulty": "phone_photo",
+  "scenario": "duplicate",
+  "gst_rate": "0.05",
+  "subtotal": "876.12",
+  "tax_total": "43.81",
+  "discount_total": "0.00",
+  "bill_total": "919.93",
+  "items": [
+    {
+      "name": "Addwize 10mg Tablet",
+      "qty": 2,
+      "unit_price": "114.30",
+      "amount": "228.60",
+      "batch": "B42051",
+      "expiry": "12/2027",
+      "date": "2026-11-06"
+    },
+    {
+      "name": "AF-K Lotion",
+      "qty": 1,
+      "unit_price": "169.20",
+      "amount": "169.20",
+      "batch": "B42052",
+      "expiry": "12/2027",
+      "date": "2026-11-06"
+    },
+    {
+      "name": "Anaspas Tablet",
+      "qty": 3,
+      "unit_price": "83.24",
+      "amount": "249.72",
+      "batch": "B42053",
+      "expiry": "12/2027",
+      "date": "2026-11-06"
+    },
+    {
+      "name": "Addwize 10mg Tablet",
+      "qty": 2,
+      "unit_price": "114.30",
+      "amount": "228.60",
+      "batch": "B42051",
+      "expiry": "12/2027",
+      "date": "2026-11-06"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "duplicate",
+      "line_no": 4,
+      "expected_overcharge": "0.00"
+    }
+  ]
+}

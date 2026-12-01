@@ -149,7 +149,7 @@ def test_total_possible_overcharge_does_not_double_count_above_mrp_and_ceiling()
         )
     }
 
-    ctx = BillContext(bill_total=None, gst_rate=Decimal(0), items=[item])
+    ctx = BillContext(bill_total=None, gst_rate=Decimal(0), items=[item], as_of=date(2026, 11, 1))
     flags = run_all_checks(ctx, ceiling_lookup, {})
 
     assert total_possible_overcharge(flags) == Decimal("30.00")

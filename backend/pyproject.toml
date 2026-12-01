@@ -17,6 +17,9 @@ dependencies = [
     "redis",
     "pdfplumber",
     "rapidfuzz",
+    "rapidocr-onnxruntime",
+    "pillow",
+    "numpy",
 ]
 
 [project.optional-dependencies]

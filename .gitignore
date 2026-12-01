@@ -40,3 +40,11 @@ backend/data/raw/*
 *.sqlite
 *.sqlite3
 *.db
+
+# Generated eval bills (keep first 5 as committed examples)
+eval/sample_bills/*
+!eval/sample_bills/bill_001.*
+!eval/sample_bills/bill_002.*
+!eval/sample_bills/bill_003.*
+!eval/sample_bills/bill_004.*
+!eval/sample_bills/bill_005.*

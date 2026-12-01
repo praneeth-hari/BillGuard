@@ -8,6 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db import Base
+from app.models import CeilingPrice as DBCeilingPrice
 from app.models import Drug
 from pipeline.cli import check_bill_data
 
@@ -76,3 +77,57 @@ def test_cli_check_overcharged_bill_end_to_end() -> None:
     assert ("arithmetic", "overcharge", 2) in checks
     assert ("duplicate", "review", 4) in checks
     assert total == Decimal("35.73")
+
+
+def test_cli_check_ceiling_bill_per_pack_conversion() -> None:
+    """Per-pack ceiling conversion flags Dolo 650 above ceiling but below MRP."""
+    from datetime import date
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    with session_factory() as session:
+        session.add(
+            Drug(
+                brand_name="Dolo 650 Tablet",
+                composition="paracetamol 650 mg",
+                strength="650 mg",
+                form="tablet",
+                pack_size="strip of 15 tablets",
+                units_per_pack=15,
+                unit_type="tablet",
+                mrp=Decimal("34.27"),
+                mrp_per_unit=Decimal("2.2847"),
+                manufacturer="Micro Labs Ltd",
+                source_version="test-v1",
+            )
+        )
+        session.add(
+            DBCeilingPrice(
+                formulation="paracetamol 650 mg",
+                strength="650 mg",
+                form="tablet",
+                unit="1 Tablet",
+                ceiling_price=Decimal("1.8300"),
+                order_no="DPCO 2013 (Updated 30.09.2020)",
+                effective_date=date(2026, 4, 1),
+                source_version="nppa-dpco-2026-04",
+            )
+        )
+        session.commit()
+
+        bill_data = json.loads((SAMPLES_DIR / "ceiling_bill.json").read_text(encoding="utf-8"))
+        _, flags, total = check_bill_data(bill_data, session)
+
+    engine.dispose()
+
+    assert len(flags) == 1
+    flag = flags[0]
+    assert flag.check == "ceiling_price"
+    assert flag.severity == "overcharge"
+    assert flag.amount == Decimal("2.26")
+    assert flag.evidence["order_no"] == "DPCO 2013 (Updated 30.09.2020)"
+    assert flag.evidence["unit_interpretation"] == "per_pack"
+    assert flag.evidence["units_per_pack"] == 15
+    assert total == Decimal("2.26")

@@ -1,0 +1,16 @@
+{
+  "bill_total": "33.00",
+  "tax_total": "0.00",
+  "discount_total": "0.00",
+  "gst_rate": "0.12",
+  "items": [
+    {
+      "name": "Dolo 650 Tablet",
+      "qty": 1,
+      "unit_price": "33.00",
+      "amount": "33.00",
+      "batch": "DL2610",
+      "date": "2026-11-20"
+    }
+  ]
+}

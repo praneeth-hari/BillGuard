@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
@@ -9,9 +10,10 @@ from rapidfuzz import fuzz, process
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models import CeilingPrice as DBCeilingPrice
 from app.models import Drug, Generic
 from pipeline.rules.constants import DRUG_MATCH_THRESHOLD
-from pipeline.rules.models import DrugMatch, GenericOption
+from pipeline.rules.models import CeilingPrice, DrugMatch, GenericOption
 
 _ABBREVIATIONS: dict[str, str] = {
     "tab": "tablet",
@@ -218,3 +220,63 @@ def find_cheapest_generic(
         unit_price=row.mrp,
         source_version=row.source_version,
     )
+
+
+_COMPATIBLE_FORMS: dict[str, frozenset[str]] = {
+    "tablet": frozenset({"tablet"}),
+    "capsule": frozenset({"capsule"}),
+    "syrup": frozenset({"syrup", "suspension", "oral liquid", "solution"}),
+    "suspension": frozenset({"suspension", "syrup", "oral liquid"}),
+    "injection": frozenset({"injection", "powder"}),
+    "drops": frozenset({"drops", "solution"}),
+    "cream": frozenset({"cream", "ointment", "gel"}),
+    "ointment": frozenset({"ointment", "cream", "gel"}),
+    "gel": frozenset({"gel", "cream", "ointment"}),
+    "suppository": frozenset({"suppository"}),
+    "inhaler": frozenset({"inhaler"}),
+}
+
+
+def _forms_compatible(drug_form: str | None, ceiling_form: str | None) -> bool:
+    if not drug_form or not ceiling_form:
+        return True
+    df = drug_form.strip().lower()
+    cf = ceiling_form.strip().lower()
+    if df == cf:
+        return True
+    return cf in _COMPATIBLE_FORMS.get(df, frozenset())
+
+
+def find_ceiling_price(
+    drug: IndexedDrug,
+    session: Session,
+    as_of: date | None = None,
+) -> CeilingPrice | None:
+    """Find newest NPPA ceiling price (not after as_of) matching composition, strength, form."""
+    if not drug.composition or not drug.strength:
+        return None
+
+    ref_date = as_of or date.today()
+    stmt = (
+        select(DBCeilingPrice)
+        .where(
+            DBCeilingPrice.formulation == drug.composition,
+            DBCeilingPrice.strength == drug.strength,
+            DBCeilingPrice.effective_date <= ref_date,
+        )
+        .order_by(DBCeilingPrice.effective_date.desc())
+    )
+    candidates = session.scalars(stmt).all()
+    for row in candidates:
+        if _forms_compatible(drug.form, row.form):
+            return CeilingPrice(
+                formulation=row.formulation,
+                strength=row.strength,
+                form=row.form,
+                unit=row.unit,
+                ceiling_price=row.ceiling_price,
+                order_no=row.order_no,
+                effective_date=row.effective_date,
+                source_version=row.source_version,
+            )
+    return None

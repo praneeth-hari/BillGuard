@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-002",
+  "bill_date": "2026-11-03",
+  "shop_name": "SAMPLE - Lotus Care Chemists (Demo)",
+  "shop_address": "45 Residency Road, Bengaluru, Karnataka 560025",
+  "difficulty": "phone_photo",
+  "scenario": "above_mrp",
+  "gst_rate": "0.05",
+  "subtotal": "1118.42",
+  "tax_total": "55.92",
+  "discount_total": "0.00",
+  "bill_total": "1174.34",
+  "items": [
+    {
+      "name": "Aquasol A Capsule",
+      "qty": 1,
+      "unit_price": "44.60",
+      "amount": "44.60",
+      "batch": "B42021",
+      "expiry": "12/2027",
+      "date": "2026-11-03"
+    },
+    {
+      "name": "AB Phylline Capsule",
+      "qty": 3,
+      "unit_price": "145.80",
+      "amount": "437.40",
+      "batch": "B42022",
+      "expiry": "12/2027",
+      "date": "2026-11-03"
+    },
+    {
+      "name": "Amrolstar Cream",
+      "qty": 3,
+      "unit_price": "212.14",
+      "amount": "636.42",
+      "batch": "B42023",
+      "expiry": "12/2027",
+      "date": "2026-11-03"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "above_mrp",
+      "line_no": 1,
+      "expected_overcharge": "15.00"
+    }
+  ]
+}

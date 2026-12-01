@@ -8,9 +8,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import Base
+from app.models import CeilingPrice as DBCeilingPrice
 from app.models import Drug, Generic
 from pipeline.matching.matcher import (
+    DrugIndex,
     IndexedDrug,
+    find_ceiling_price,
     find_cheapest_generic,
     match_drug,
     resolve_unit_mrp,
@@ -143,3 +146,73 @@ def test_find_cheapest_generic_returns_lowest_mrp(db_session: Session) -> None:
     assert option is not None
     assert option.drug_code == "PMBJP-102"
     assert option.unit_price == Decimal("9.5000")
+
+
+def test_find_ceiling_price_exact_combination_and_form_mismatch(db_session: Session) -> None:
+    """find_ceiling_price matches exact & combination drugs and rejects form mismatch."""
+    from datetime import date
+
+    db_session.add_all(
+        [
+            DBCeilingPrice(
+                formulation="paracetamol 650 mg",
+                strength="650 mg",
+                form="tablet",
+                unit="1 Tablet",
+                ceiling_price=Decimal("1.8300"),
+                order_no="DPCO-TEST-1",
+                effective_date=date(2020, 9, 30),
+                source_version="nppa-v1",
+            ),
+            DBCeilingPrice(
+                formulation="amoxycillin 500 mg + clavulanic acid 125 mg",
+                strength="500 mg + 125 mg",
+                form="tablet",
+                unit="1 Tablet",
+                ceiling_price=Decimal("15.0000"),
+                order_no="DPCO-TEST-2",
+                effective_date=date(2020, 9, 30),
+                source_version="nppa-v1",
+            ),
+            DBCeilingPrice(
+                formulation="paracetamol 500 mg",
+                strength="500 mg",
+                form="syrup",
+                unit="1 ml",
+                ceiling_price=Decimal("0.5000"),
+                order_no="DPCO-TEST-3",
+                effective_date=date(2020, 9, 30),
+                source_version="nppa-v1",
+            ),
+        ]
+    )
+    db_session.commit()
+
+    index = DrugIndex.from_session(db_session)
+    dolo = index.match("Dolo 650 Tablet")
+    assert dolo is not None
+    cp_dolo = find_ceiling_price(dolo.drug, db_session)
+    assert cp_dolo is not None
+    assert cp_dolo.ceiling_price == Decimal("1.8300")
+    assert cp_dolo.order_no == "DPCO-TEST-1"
+
+    aug = index.match("Augmentin 625 Duo Tablet")
+    assert aug is not None
+    cp_aug = find_ceiling_price(aug.drug, db_session)
+    assert cp_aug is not None
+    assert cp_aug.order_no == "DPCO-TEST-2"
+
+    # Form mismatch: paracetamol 500 mg tablet must NOT match syrup ceiling price
+    tablet_500 = IndexedDrug(
+        id=999,
+        brand_name="Para 500 Tablet",
+        normalised_name="para 500 tablet",
+        composition="paracetamol 500 mg",
+        strength="500 mg",
+        form="tablet",
+        mrp=Decimal("20.00"),
+        units_per_pack=10,
+        unit_type="tablet",
+        mrp_per_unit=Decimal("2.0000"),
+    )
+    assert find_ceiling_price(tablet_500, db_session) is None

@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-004",
+  "bill_date": "2026-11-05",
+  "shop_name": "SAMPLE - Banyan Health Store (Demo)",
+  "shop_address": "19 FC Road, Pune, Maharashtra 411004",
+  "difficulty": "clean",
+  "scenario": "arithmetic_total",
+  "gst_rate": "0.05",
+  "subtotal": "353.62",
+  "tax_total": "17.68",
+  "discount_total": "0.00",
+  "bill_total": "396.30",
+  "items": [
+    {
+      "name": "Avomine Tablet",
+      "qty": 2,
+      "unit_price": "50.38",
+      "amount": "100.76",
+      "batch": "B42041",
+      "expiry": "12/2027",
+      "date": "2026-11-05"
+    },
+    {
+      "name": "Avil 25 Tablet",
+      "qty": 1,
+      "unit_price": "9.86",
+      "amount": "9.86",
+      "batch": "B42042",
+      "expiry": "12/2027",
+      "date": "2026-11-05"
+    },
+    {
+      "name": "Aeromont-B Tablet",
+      "qty": 3,
+      "unit_price": "81.00",
+      "amount": "243.00",
+      "batch": "B42043",
+      "expiry": "12/2027",
+      "date": "2026-11-05"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": null,
+      "expected_overcharge": "25.00"
+    }
+  ]
+}

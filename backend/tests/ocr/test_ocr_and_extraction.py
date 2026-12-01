@@ -1,0 +1,85 @@
+"""Tests for OCR row grouping, footer parsing, extraction, and sample images."""
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+from pipeline.extraction.extractor import extract_bill_from_ocr, parse_footer
+from pipeline.ocr.engine import OcrBox, OcrRow, group_boxes_into_rows, run_ocr
+
+SAMPLES_DIR = Path(__file__).resolve().parents[3] / "eval" / "sample_bills"
+
+
+def _box(text: str, x1: float, y1: float, x2: float, y2: float, conf: float = 0.95) -> OcrBox:
+    return OcrBox(
+        text=text,
+        bbox=[[x1, y1], [x2, y1], [x2, y2], [x1, y2]],
+        confidence=conf,
+        x_min=x1,
+        x_max=x2,
+        y_center=(y1 + y2) / 2.0,
+        height=y2 - y1,
+    )
+
+
+def test_group_boxes_into_rows_sorts_top_to_bottom_and_left_to_right() -> None:
+    """OCR boxes on similar y-centers group into one left-to-right row."""
+    boxes = [
+        _box("50.00", 500, 102, 560, 120, conf=0.90),
+        _box("1 Dolo 650", 40, 100, 200, 118, conf=0.96),
+        _box("Subtotal: 50.00", 400, 200, 560, 218, conf=0.92),
+    ]
+    rows = group_boxes_into_rows(boxes)
+
+    assert len(rows) == 2
+    assert rows[0].text == "1 Dolo 650 50.00"
+    assert rows[0].confidence == 0.90
+    assert rows[1].text == "Subtotal: 50.00"
+
+
+def test_parse_footer_extracts_subtotal_gst_discount_total_and_date() -> None:
+    """Footer parser extracts subtotal, GST rate & amount, discount, total, and date."""
+    rows = [
+        OcrRow(page=1, y_center=50, boxes=[], text="Bill No: BG-1   Date: 2026-11-15", confidence=0.95),
+        OcrRow(page=1, y_center=300, boxes=[], text="Subtotal: Rs. 200.00", confidence=0.95),
+        OcrRow(page=1, y_center=330, boxes=[], text="GST (5%): Rs. 10.00", confidence=0.95),
+        OcrRow(page=1, y_center=360, boxes=[], text="Discount: Rs. 5.00", confidence=0.95),
+        OcrRow(page=1, y_center=390, boxes=[], text="Grand Total: Rs. 205.00", confidence=0.95),
+    ]
+    footer = parse_footer(rows)
+
+    assert footer.bill_date == date(2026, 11, 15)
+    assert footer.subtotal == Decimal("200.00")
+    assert footer.tax_total == Decimal("10.00")
+    assert footer.gst_rate == Decimal("0.05")
+    assert footer.discount_total == Decimal("5.00")
+    assert footer.bill_total == Decimal("205.00")
+
+
+def test_extract_keeps_unparsed_table_rows() -> None:
+    """Unparseable rows inside the table body are kept in unparsed_lines."""
+    rows = [
+        OcrRow(page=1, y_center=100, boxes=[], text="S.No Item Batch Exp Qty Rate Amount", confidence=0.95),
+        OcrRow(page=1, y_center=140, boxes=[], text="1 Dolo 650 Tablet B123 12/2027 2 30.00 60.00", confidence=0.92),
+        OcrRow(page=1, y_center=180, boxes=[], text="garbled unreadable row", confidence=0.60),
+        OcrRow(page=1, y_center=220, boxes=[], text="Grand Total: Rs. 60.00", confidence=0.95),
+    ]
+    res = extract_bill_from_ocr(rows)
+
+    assert len(res.items) == 1
+    assert res.items[0].name == "Dolo 650 Tablet"
+    assert res.items[0].qty == Decimal(2)
+    assert res.items[0].unit_price == Decimal("30.00")
+    assert res.items[0].amount == Decimal("60.00")
+    assert len(res.unparsed_lines) == 1
+    assert res.unparsed_lines[0].text == "garbled unreadable row"
+
+
+def test_ocr_and_extraction_on_two_committed_sample_images() -> None:
+    """OCR + extraction succeeds on committed sample images bill_001.png and bill_002.png."""
+    for name in ("bill_001.png", "bill_002.png"):
+        rows = run_ocr(SAMPLES_DIR / name)
+        assert len(rows) >= 5
+        res = extract_bill_from_ocr(rows)
+        assert len(res.items) >= 2
+        assert res.footer.bill_total is not None

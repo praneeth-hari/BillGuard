@@ -1,0 +1,49 @@
+{
+  "bill_no": "BG-42-003",
+  "bill_date": "2026-11-04",
+  "shop_name": "SAMPLE - Narmada Medicals (Demo)",
+  "shop_address": "88 Anna Salai, Chennai, Tamil Nadu 600002",
+  "difficulty": "poor_scan",
+  "scenario": "arithmetic_line",
+  "gst_rate": "0.05",
+  "subtotal": "402.95",
+  "tax_total": "20.15",
+  "discount_total": "0.00",
+  "bill_total": "423.10",
+  "items": [
+    {
+      "name": "Abiways Tablet",
+      "qty": 1,
+      "unit_price": "150.75",
+      "amount": "170.75",
+      "batch": "B42031",
+      "expiry": "12/2027",
+      "date": "2026-11-04"
+    },
+    {
+      "name": "Alex Syrup",
+      "qty": 1,
+      "unit_price": "116.10",
+      "amount": "116.10",
+      "batch": "B42032",
+      "expiry": "12/2027",
+      "date": "2026-11-04"
+    },
+    {
+      "name": "Ascoril D Plus Syrup Sugar Free",
+      "qty": 1,
+      "unit_price": "116.10",
+      "amount": "116.10",
+      "batch": "B42033",
+      "expiry": "12/2027",
+      "date": "2026-11-04"
+    }
+  ],
+  "planted_errors": [
+    {
+      "check": "arithmetic",
+      "line_no": 1,
+      "expected_overcharge": "20.00"
+    }
+  ]
+}

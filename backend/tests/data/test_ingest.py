@@ -159,7 +159,7 @@ def test_ingest_ceiling_pdf_and_manual_csv_and_idempotency(
 
     all_rows = db_session.scalars(select(CeilingPrice).order_by(CeilingPrice.id)).all()
     assert len(all_rows) == 3
-    assert all_rows[0].formulation == "Metformin"
+    assert all_rows[0].formulation == "metformin 500 mg"
     assert all_rows[0].ceiling_price == Decimal("1.5200")
     assert all_rows[0].effective_date == date(2026, 4, 1)
     assert all_rows[2].strength == "500 mg"

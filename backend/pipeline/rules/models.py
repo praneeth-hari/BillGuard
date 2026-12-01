@@ -70,6 +70,7 @@ class BillContext:
     items: list[LineItem]
     tax_total: Decimal | None = None
     discount_total: Decimal | None = None
+    as_of: date | None = None
 
 
 @dataclass(frozen=True)

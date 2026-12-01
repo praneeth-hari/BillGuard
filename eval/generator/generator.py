@@ -1,0 +1,301 @@
+"""Deterministic synthetic Indian pharmacy bill generator (JSON + PNG)."""
+
+import json
+import random
+import sqlite3
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+from typing import Any
+
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+
+_TWO_PLACES = Decimal("0.01")
+_SHOPS = [
+    ("SAMPLE - Sunrise Demo Pharmacy", "12 MG Road, Secunderabad, Telangana 500003"),
+    ("SAMPLE - Lotus Care Chemists (Demo)", "45 Residency Road, Bengaluru, Karnataka 560025"),
+    ("SAMPLE - Narmada Medicals (Demo)", "88 Anna Salai, Chennai, Tamil Nadu 600002"),
+    ("SAMPLE - Banyan Health Store (Demo)", "19 FC Road, Pune, Maharashtra 411004"),
+]
+_DIFFICULTIES = ("clean", "phone_photo", "poor_scan")
+
+
+@dataclass(frozen=True)
+class SeedDrug:
+    """Reference drug sampled from dev.sqlite."""
+
+    name: str
+    composition: str | None
+    mrp: Decimal
+    units_per_pack: int | None
+    ceiling_per_pack: Decimal | None
+
+
+def _round2(val: Decimal) -> Decimal:
+    return val.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
+
+
+def load_seed_drugs(db_path: Path) -> list[SeedDrug]:
+    """Load real drugs (and matching NPPA ceiling prices) from dev.sqlite."""
+    con = sqlite3.connect(db_path)
+    cur = con.cursor()
+    rows = cur.execute(
+        """
+        SELECT d.brand_name, d.composition, d.mrp, d.units_per_pack, c.ceiling_price
+        FROM drugs d
+        LEFT JOIN ceiling_prices c
+          ON d.composition = c.formulation
+         AND d.strength = c.strength
+         AND d.form = c.form
+        WHERE d.mrp IS NOT NULL
+          AND d.mrp >= 10
+          AND d.mrp <= 500
+          AND d.units_per_pack IS NOT NULL
+          AND d.units_per_pack >= 1
+        LIMIT 300
+        """
+    ).fetchall()
+    con.close()
+
+    drugs: list[SeedDrug] = []
+    for name, comp, mrp, upp, ceil in rows:
+        mrp_dec = _round2(Decimal(str(mrp)))
+        ceil_pack = (
+            _round2(Decimal(str(ceil)) * Decimal(int(upp)))
+            if ceil is not None and upp
+            else None
+        )
+        drugs.append(
+            SeedDrug(
+                name=name,
+                composition=comp,
+                mrp=mrp_dec,
+                units_per_pack=int(upp) if upp else None,
+                ceiling_per_pack=ceil_pack,
+            )
+        )
+    return drugs
+
+
+def _render_bill_image(bill: dict[str, Any], out_path: Path, rng: random.Random) -> None:
+    width, height = 1020, 380 + 46 * len(bill["items"])
+    img = Image.new("RGB", (width, height), "white")
+    draw = ImageDraw.Draw(img)
+    font = ImageFont.load_default(size=15)
+
+    y = 24
+    draw.text((32, y), bill["shop_name"], fill="black", font=font)
+    y += 24
+    draw.text((32, y), bill["shop_address"], fill="black", font=font)
+    y += 28
+    draw.text(
+        (32, y),
+        f"Bill No: {bill['bill_no']}   Date: {bill['bill_date']}   [SYNTHETIC SAMPLE]",
+        fill="black",
+        font=font,
+    )
+    y += 32
+    draw.line([(32, y), (width - 32, y)], fill="black", width=2)
+    y += 12
+    draw.text(
+        (32, y),
+        f"{'S.No':<5} {'Item':<34} {'Batch':<10} {'Exp':<9} {'Qty':>5} {'Rate':>10} {'Amount':>11}",
+        fill="black",
+        font=font,
+    )
+    y += 24
+    draw.line([(32, y), (width - 32, y)], fill="black", width=1)
+    y += 12
+
+    for idx, item in enumerate(bill["items"], start=1):
+        line = (
+            f"{idx:<5} {item['name'][:32]:<34} {item['batch']:<10} "
+            f"{item['expiry']:<9} {item['qty']:>5} {item['unit_price']:>10} {item['amount']:>11}"
+        )
+        draw.text((32, y), line, fill="black", font=font)
+        y += 36
+
+    y += 12
+    draw.line([(32, y), (width - 32, y)], fill="black", width=1)
+    y += 16
+    draw.text((620, y), f"Subtotal:    Rs. {bill['subtotal']}", fill="black", font=font)
+    y += 24
+    gst_pct = (Decimal(bill["gst_rate"]) * Decimal(100)).quantize(Decimal(1))
+    draw.text((620, y), f"GST ({gst_pct}%):    Rs. {bill['tax_total']}", fill="black", font=font)
+    y += 24
+    draw.text((620, y), f"Discount:    Rs. {bill['discount_total']}", fill="black", font=font)
+    y += 24
+    draw.text((620, y), f"Grand Total: Rs. {bill['bill_total']}", fill="black", font=font)
+
+    difficulty = bill["difficulty"]
+    if difficulty in ("phone_photo", "poor_scan"):
+        angle = rng.uniform(-1.5, 1.5) if difficulty == "phone_photo" else rng.uniform(-3.0, 3.0)
+        img = img.rotate(angle, fillcolor="white", expand=False)
+        brightness = rng.uniform(0.85, 1.05) if difficulty == "phone_photo" else rng.uniform(0.75, 0.95)
+        img = ImageEnhance.Brightness(img).enhance(brightness)
+        if difficulty == "poor_scan":
+            img = img.filter(ImageFilter.GaussianBlur(radius=0.8))
+            pixels = img.load()
+            for _ in range(1500):
+                px = rng.randrange(0, width)
+                py = rng.randrange(0, height)
+                delta = rng.randint(-35, 35)
+                r, g, b = pixels[px, py]
+                pixels[px, py] = (
+                    max(0, min(255, r + delta)),
+                    max(0, min(255, g + delta)),
+                    max(0, min(255, b + delta)),
+                )
+
+    img.save(out_path)
+
+
+def generate_bills(
+    count: int,
+    seed: int,
+    out_dir: Path,
+    db_path: Path,
+    gst_rate: str = "0.05",
+) -> list[Path]:
+    """Generate `count` deterministic synthetic bills (JSON + PNG) in `out_dir`."""
+    rng = random.Random(seed)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    gst_dec = Decimal(gst_rate)
+    all_drugs = load_seed_drugs(db_path)
+    no_ceil_drugs = [d for d in all_drugs if d.ceiling_per_pack is None]
+    ceil_drugs = [
+        d
+        for d in all_drugs
+        if d.ceiling_per_pack is not None and (d.ceiling_per_pack * (Decimal(1) + gst_dec)) < d.mrp
+    ]
+
+    scenarios = ["clean", "above_mrp", "arithmetic_line", "arithmetic_total", "duplicate"]
+    if ceil_drugs:
+        scenarios.append("ceiling_price")
+
+    generated: list[Path] = []
+    for i in range(1, count + 1):
+        scenario = scenarios[(i - 1) % len(scenarios)]
+        difficulty = _DIFFICULTIES[(i - 1) % len(_DIFFICULTIES)]
+        shop_name, shop_address = _SHOPS[(i - 1) % len(_SHOPS)]
+        bill_date = f"2026-11-{(i % 28) + 1:02d}"
+
+        chosen_no_ceil = rng.sample(no_ceil_drugs, k=3)
+        items: list[dict[str, Any]] = []
+        planted: list[dict[str, Any]] = []
+
+        for idx, drug in enumerate(chosen_no_ceil, start=1):
+            # Keep rate slightly below MRP (and below ceiling if any) for clean baseline
+            rate = _round2(drug.mrp * Decimal("0.90"))
+            qty = rng.randint(1, 3)
+            amount = _round2(rate * Decimal(qty))
+            items.append(
+                {
+                    "name": drug.name,
+                    "qty": qty,
+                    "unit_price": str(rate),
+                    "amount": str(amount),
+                    "batch": f"B{seed}{i:02d}{idx}",
+                    "expiry": "12/2027",
+                    "date": bill_date,
+                }
+            )
+
+        if scenario == "above_mrp":
+            target = chosen_no_ceil[0]
+            over_rate = _round2(target.mrp + Decimal("15.00"))
+            qty = items[0]["qty"]
+            items[0]["unit_price"] = str(over_rate)
+            items[0]["amount"] = str(_round2(over_rate * Decimal(qty)))
+            planted.append(
+                {
+                    "check": "above_mrp",
+                    "line_no": 1,
+                    "expected_overcharge": str(_round2((over_rate - target.mrp) * Decimal(qty))),
+                }
+            )
+        elif scenario == "arithmetic_line":
+            orig_amt = Decimal(items[0]["amount"])
+            items[0]["amount"] = str(_round2(orig_amt + Decimal("20.00")))
+            planted.append(
+                {
+                    "check": "arithmetic",
+                    "line_no": 1,
+                    "expected_overcharge": "20.00",
+                }
+            )
+        elif scenario == "duplicate":
+            dup = dict(items[0])
+            items.append(dup)
+            planted.append(
+                {
+                    "check": "duplicate",
+                    "line_no": len(items),
+                    "expected_overcharge": "0.00",
+                }
+            )
+        elif scenario == "ceiling_price" and ceil_drugs:
+            cdrug = rng.choice(ceil_drugs)
+            assert cdrug.ceiling_per_pack is not None
+            allowed = _round2(cdrug.ceiling_per_pack * (Decimal(1) + gst_dec))
+            # Bill between allowed ceiling and MRP (or slightly above allowed)
+            billed_rate = _round2(min(cdrug.mrp - Decimal("0.50"), allowed + Decimal("3.00")))
+            if billed_rate <= allowed:
+                billed_rate = _round2(allowed + Decimal("2.00"))
+            qty = 1
+            items[0] = {
+                "name": cdrug.name,
+                "qty": qty,
+                "unit_price": str(billed_rate),
+                "amount": str(billed_rate),
+                "batch": f"C{seed}{i:02d}1",
+                "expiry": "12/2027",
+                "date": bill_date,
+            }
+            exact_allowed = cdrug.ceiling_per_pack * (Decimal(1) + gst_dec)
+            planted.append(
+                {
+                    "check": "ceiling_price",
+                    "line_no": 1,
+                    "expected_overcharge": str(_round2((billed_rate - exact_allowed) * Decimal(qty))),
+                }
+            )
+
+        subtotal = sum((Decimal(it["amount"]) for it in items), start=Decimal(0))
+        tax_total = _round2(subtotal * gst_dec)
+        discount_total = Decimal("0.00")
+        bill_total = _round2(subtotal + tax_total - discount_total)
+
+        if scenario == "arithmetic_total":
+            bill_total = _round2(bill_total + Decimal("25.00"))
+            planted.append(
+                {
+                    "check": "arithmetic",
+                    "line_no": None,
+                    "expected_overcharge": "25.00",
+                }
+            )
+
+        bill_obj: dict[str, Any] = {
+            "bill_no": f"BG-{seed}-{i:03d}",
+            "bill_date": bill_date,
+            "shop_name": shop_name,
+            "shop_address": shop_address,
+            "difficulty": difficulty,
+            "scenario": scenario,
+            "gst_rate": gst_rate,
+            "subtotal": str(_round2(subtotal)),
+            "tax_total": str(tax_total),
+            "discount_total": str(discount_total),
+            "bill_total": str(bill_total),
+            "items": items,
+            "planted_errors": planted,
+        }
+
+        json_path = out_dir / f"bill_{i:03d}.json"
+        png_path = out_dir / f"bill_{i:03d}.png"
+        json_path.write_text(json.dumps(bill_obj, indent=2), encoding="utf-8")
+        _render_bill_image(bill_obj, png_path, rng)
+        generated.append(json_path)
+
+    return generated

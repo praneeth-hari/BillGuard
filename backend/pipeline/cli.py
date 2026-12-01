@@ -11,11 +11,14 @@ from typing import Any
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from pipeline.extraction.extractor import ExtractionResult, extract_bill_from_ocr
 from pipeline.matching.matcher import (
     DrugIndex,
+    find_ceiling_price,
     find_cheapest_generic,
     resolve_unit_mrp,
 )
+from pipeline.ocr.engine import run_ocr
 from pipeline.rules.engine import run_all_checks, total_possible_overcharge
 from pipeline.rules.models import (
     BillContext,
@@ -57,7 +60,11 @@ def check_bill_data(
     generic_lookup: dict[tuple[str, str], GenericOption] = {}
     ceiling_lookup: dict[str, CeilingPrice] = {}
     unit_interpretations: dict[int, str] = {}
+    ceiling_conversions: dict[int, dict[str, Any]] = {}
     extra_unverified: list[Flag] = []
+    bill_as_of = _to_date(bill_data.get("bill_date") or bill_data.get("as_of"))
+    if bill_as_of is None and raw_items:
+        bill_as_of = _to_date(raw_items[0].get("date"))
 
     for idx, raw in enumerate(raw_items, start=1):
         name = str(raw["name"])
@@ -107,6 +114,27 @@ def check_bill_data(
                 gen = find_cheapest_generic(drug_match.composition, session)
                 if gen is not None:
                     generic_lookup[(drug_match.composition, drug_match.strength)] = gen
+
+                ceiling = find_ceiling_price(match_res.drug, session, as_of=bill_as_of)
+                if ceiling is not None and unit_res.interpretation != "unclear":
+                    per_unit_price = ceiling.ceiling_price
+                    if unit_res.interpretation == "per_pack" and match_res.drug.units_per_pack:
+                        converted = per_unit_price * Decimal(match_res.drug.units_per_pack)
+                        ceiling_lookup[drug_match.drug_id] = replace(
+                            ceiling, ceiling_price=converted
+                        )
+                        ceiling_conversions[idx] = {
+                            "unit_interpretation": "per_pack",
+                            "units_per_pack": match_res.drug.units_per_pack,
+                            "per_unit_ceiling_price": f"{per_unit_price:.2f}",
+                            "converted_ceiling_price": f"{converted:.2f}",
+                        }
+                    elif unit_res.interpretation == "per_unit":
+                        ceiling_lookup[drug_match.drug_id] = ceiling
+                        ceiling_conversions[idx] = {
+                            "unit_interpretation": "per_unit",
+                            "per_unit_ceiling_price": f"{per_unit_price:.2f}",
+                        }
         elif explicit_mrp is None:
             extra_unverified.append(
                 Flag(
@@ -146,6 +174,7 @@ def check_bill_data(
         items=line_items,
         tax_total=_to_decimal(bill_data.get("tax_total")),
         discount_total=_to_decimal(bill_data.get("discount_total")),
+        as_of=bill_as_of,
     )
 
     engine_flags = run_all_checks(context, ceiling_lookup, generic_lookup)
@@ -159,6 +188,13 @@ def check_bill_data(
         ):
             new_ev = dict(flag.evidence)
             new_ev["unit_interpretation"] = unit_interpretations[flag.line_no]
+            enriched_flags.append(replace(flag, evidence=new_ev))
+        elif (
+            flag.check == "ceiling_price"
+            and flag.line_no in ceiling_conversions
+        ):
+            new_ev = dict(flag.evidence)
+            new_ev.update(ceiling_conversions[flag.line_no])
             enriched_flags.append(replace(flag, evidence=new_ev))
         else:
             enriched_flags.append(flag)
@@ -219,6 +255,55 @@ def format_report(
     return "\n".join(lines)
 
 
+def extraction_to_bill_dict(extraction: ExtractionResult) -> dict[str, Any]:
+    """Convert an ExtractionResult into the bill_data dict expected by check_bill_data."""
+    bill_date_str = (
+        extraction.footer.bill_date.isoformat() if extraction.footer.bill_date else None
+    )
+    items = [
+        {
+            "name": item.name,
+            "raw_text": item.raw_text,
+            "qty": str(item.qty),
+            "unit_price": str(item.unit_price),
+            "amount": str(item.amount),
+            "batch": item.batch,
+            "date": bill_date_str,
+            "ocr_confidence": item.ocr_confidence,
+        }
+        for item in extraction.items
+    ]
+    return {
+        "bill_date": bill_date_str,
+        "bill_total": str(extraction.footer.bill_total)
+        if extraction.footer.bill_total is not None
+        else None,
+        "tax_total": str(extraction.footer.tax_total)
+        if extraction.footer.tax_total is not None
+        else None,
+        "discount_total": str(extraction.footer.discount_total)
+        if extraction.footer.discount_total is not None
+        else None,
+        "gst_rate": str(extraction.footer.gst_rate)
+        if extraction.footer.gst_rate is not None
+        else "0.05",
+        "items": items,
+    }
+
+
+def check_bill_image(
+    image_path: Path,
+    session: Session,
+    index: DrugIndex | None = None,
+) -> tuple[ExtractionResult, list[LineItem], list[Flag], Decimal]:
+    """Run OCR -> extraction -> matching -> rules on an image or PDF bill."""
+    ocr_rows = run_ocr(image_path)
+    extraction = extract_bill_from_ocr(ocr_rows)
+    bill_data = extraction_to_bill_dict(extraction)
+    items, flags, total = check_bill_data(bill_data, session, index=index)
+    return extraction, items, flags, total
+
+
 def main() -> None:
     """CLI entry point."""
     parser = argparse.ArgumentParser(description="BillGuard CLI bill checker.")
@@ -227,6 +312,10 @@ def main() -> None:
     check_p = sub.add_parser("check", help="Check a JSON bill against reference data.")
     check_p.add_argument("bill_file", type=Path, help="Path to bill JSON file")
     check_p.add_argument("--db", required=True, help="SQLite file path or SQLAlchemy DB URL")
+
+    img_p = sub.add_parser("check-image", help="Run OCR + extraction + rules on a bill image.")
+    img_p.add_argument("image_file", type=Path, help="Path to bill PNG/JPG/PDF")
+    img_p.add_argument("--db", required=True, help="SQLite file path or SQLAlchemy DB URL")
 
     args = parser.parse_args()
     if args.command == "check":
@@ -237,6 +326,17 @@ def main() -> None:
             items, flags, total = check_bill_data(bill_data, session)
         engine.dispose()
         print(format_report(args.bill_file, items, flags, total))
+    elif args.command == "check-image":
+        engine = create_engine(_to_db_url(args.db))
+        session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+        with session_factory() as session:
+            extraction, items, flags, total = check_bill_image(args.image_file, session)
+        engine.dispose()
+        print(format_report(args.image_file, items, flags, total))
+        if extraction.unparsed_lines:
+            print(f"\nUnparsed table rows ({len(extraction.unparsed_lines)}):")
+            for row in extraction.unparsed_lines:
+                print(f"  - {row.text}")
 
 
 if __name__ == "__main__":

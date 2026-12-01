@@ -46,6 +46,7 @@ def run_evaluation(
     db_path: Path,
     out_md: Path,
     use_llm_fallback: bool = False,
+    preprocess: bool = True,
 ) -> str:
     """Evaluate check-image on all bill_*.png files in bills_dir and write results to out_md."""
     engine = create_engine(f"sqlite:///{db_path.resolve()}")
@@ -75,6 +76,7 @@ def run_evaluation(
                 session,
                 index=index,
                 use_llm_fallback=use_llm_fallback,
+                preprocess=preprocess,
             )
 
             aligned = _align_lines(gt_items, extraction.items)
@@ -183,6 +185,7 @@ def run_evaluation(
         "# BillGuard Image Evaluation Results",
         "",
         f"- **Bills evaluated:** {len(bill_jsons)}",
+        f"- **Preprocessing:** {'enabled' if preprocess else 'disabled'}",
         f"- **LLM fallback:** {'enabled' if use_llm_fallback else 'disabled'}",
         f"- **Average time per bill:** {avg_sec:.2f}s (total {elapsed:.1f}s)",
         f"- **Overall extraction accuracy:** {total_ok_lines}/{total_gt_lines} ({ext_pct:.1f}%)",
@@ -236,8 +239,17 @@ def main() -> None:
     parser.add_argument("--db", type=Path, default=Path("backend/data/raw/dev.sqlite"))
     parser.add_argument("--out", type=Path, default=Path("eval/results/latest.md"))
     parser.add_argument("--llm-fallback", action="store_true")
+    parser.add_argument("--no-preprocess", action="store_true")
     args = parser.parse_args()
-    print(run_evaluation(args.bills, args.db, args.out, use_llm_fallback=args.llm_fallback))
+    print(
+        run_evaluation(
+            args.bills,
+            args.db,
+            args.out,
+            use_llm_fallback=args.llm_fallback,
+            preprocess=not args.no_preprocess,
+        )
+    )
 
 
 if __name__ == "__main__":

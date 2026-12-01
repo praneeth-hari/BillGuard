@@ -13,13 +13,13 @@ _EXPIRY_RE = re.compile(r"^(\d{2}/\d{2,4})$")
 _GLUED_EXPIRY_QTY_RE = re.compile(r"^(\d{2}/\d{4})(\d+)$")
 _GLUED_BATCH_EXPIRY_RE = re.compile(r"^([A-Za-z]\d{4,8})(\d{2}/\d{4})$")
 _GLUED_NAME_BATCH_RE = re.compile(r"^(.+?)([A-Z]\d{4,8})$")
-_GST_PCT_RE = re.compile(r"gst\s*\(?\s*(\d+(?:\.\d+)?)\s*%", re.IGNORECASE)
+_GST_PCT_RE = re.compile(r"g[s5][ty]\s*\(?\s*(\d+(?:\.\d+)?)\s*%", re.IGNORECASE)
 _NUM_CLEAN_TRANS = str.maketrans({"O": "0", "o": "0", "l": "1", "I": "1", "S": "5", "s": "5"})
 _NUM_TOKEN_RE = re.compile(r"^(?:rs\.?|₹)?\s*[\d,OolISs]+(?:\.[\dOolISs]+)?$", re.IGNORECASE)
 
 _HEADER_KEYWORDS = ("qty", "rate", "price", "amount", "item", "description")
 _FOOTER_RE = re.compile(
-    r"(?:sub\s*total|grand\s*total|net\s*total|discount|gst|^total\b)",
+    r"(?:\bsub\s*total\b|\bgrand\s*total\b|\bnet\s*total\b|\bdiscount\b|\bg[s5][ty]\b|^total\b)",
     re.IGNORECASE,
 )
 
@@ -123,7 +123,7 @@ def parse_footer(rows: list[OcrRow]) -> ExtractedFooter:
 
         if "subtotal" in lowered or "sub total" in lowered:
             subtotal = val
-        elif "gst" in lowered or "tax" in lowered:
+        elif "gst" in lowered or "tax" in lowered or re.search(r"\bg[s5][ty]\b", lowered):
             tax_total = val
             pct_m = _GST_PCT_RE.search(text)
             if pct_m:

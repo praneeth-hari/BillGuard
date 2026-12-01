@@ -1,0 +1,149 @@
+"""Bills upload and audit status API endpoints."""
+
+import time
+from collections import defaultdict, deque
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.db import get_db
+from app.models import Bill
+from app.storage import (
+    UnsupportedFileTypeError,
+    UploadTooLargeError,
+    compute_sha256,
+    save_upload,
+)
+from workers.tasks import audit_bill
+
+router = APIRouter(prefix="/bills", tags=["bills"])
+
+_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+
+
+def reset_rate_limiter() -> None:
+    """Clear in-memory rate limit buckets (for tests)."""
+    _RATE_BUCKETS.clear()
+
+
+def _check_rate_limit(client_ip: str) -> None:
+    limit = settings.RATE_LIMIT_PER_MINUTE
+    if limit <= 0:
+        return
+    now = time.monotonic()
+    bucket = _RATE_BUCKETS[client_ip]
+    cutoff = now - 60.0
+    while bucket and bucket[0] < cutoff:
+        bucket.popleft()
+    if len(bucket) >= limit:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Rate limit exceeded. Please try again later.",
+        )
+    bucket.append(now)
+
+
+@router.post("", status_code=status.HTTP_202_ACCEPTED)
+async def upload_bill(
+    request: Request,
+    file: Annotated[UploadFile, File(...)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Upload a bill image or PDF, store it, and enqueue an audit job."""
+    client_ip = request.client.host if request.client else "unknown"
+    _check_rate_limit(client_ip)
+
+    data = await file.read()
+    try:
+        file_key = save_upload(data)
+    except UploadTooLargeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Uploaded file exceeds the 10 MB size limit.",
+        ) from exc
+    except UnsupportedFileTypeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported file type. Only JPEG, PNG, and PDF are accepted.",
+        ) from exc
+
+    now = datetime.now(UTC)
+    bill = Bill(
+        status="uploaded",
+        file_key=file_key,
+        file_sha256=compute_sha256(data),
+        created_at=now,
+        expires_at=now + timedelta(hours=24),
+    )
+    db.add(bill)
+    db.commit()
+    db.refresh(bill)
+
+    bill.status = "queued"
+    db.commit()
+
+    audit_bill.delay(bill.id)
+    return {"bill_id": bill.id, "status": bill.status}
+
+
+@router.get("/{bill_id}")
+def get_bill(bill_id: int, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
+    """Return bill audit status, extracted line items, flags with evidence, and totals."""
+    bill = db.get(Bill, bill_id)
+    if bill is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bill not found.")
+
+    line_items = [
+        {
+            "id": item.id,
+            "line_no": item.line_no,
+            "raw_text": item.raw_text,
+            "name": item.name,
+            "qty": str(item.qty),
+            "unit_price": str(item.unit_price),
+            "amount": str(item.amount),
+            "mrp": str(item.mrp) if item.mrp is not None else None,
+            "batch": item.batch,
+            "item_date": item.item_date.isoformat() if item.item_date else None,
+            "confidence": item.confidence,
+            "drug_id": item.drug_id,
+            "match_score": item.match_score,
+        }
+        for item in sorted(bill.line_items, key=lambda x: x.line_no)
+    ]
+
+    flags = [
+        {
+            "id": flag.id,
+            "line_item_id": flag.line_item_id,
+            "check": flag.check,
+            "severity": flag.severity,
+            "amount": str(flag.amount) if flag.amount is not None else None,
+            "evidence": flag.evidence,
+            "confidence": flag.confidence,
+            "message": flag.message,
+        }
+        for flag in bill.flags
+    ]
+
+    couldnt_verify_count = sum(1 for f in bill.flags if f.severity == "couldnt_verify")
+
+    return {
+        "bill_id": bill.id,
+        "status": bill.status,
+        "ocr_confidence": bill.ocr_confidence,
+        "total_billed": str(bill.total_billed) if bill.total_billed is not None else None,
+        "total_possible_overcharge": (
+            str(bill.total_possible_overcharge)
+            if bill.total_possible_overcharge is not None
+            else None
+        ),
+        "couldnt_verify_count": couldnt_verify_count,
+        "line_items": line_items,
+        "flags": flags,
+        "created_at": bill.created_at.isoformat(),
+        "expires_at": bill.expires_at.isoformat(),
+    }

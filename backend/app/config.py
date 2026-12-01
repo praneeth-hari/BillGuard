@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     OLLAMA_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "qwen2.5:3b-instruct"
     OLLAMA_TIMEOUT_SECONDS: float = 15.0
+    UPLOAD_DIR: str = "uploads"
+    RATE_LIMIT_PER_MINUTE: int = 10
+    CELERY_TASK_ALWAYS_EAGER: bool = False
 
 
 settings = Settings()

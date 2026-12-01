@@ -114,16 +114,14 @@ def check_arithmetic(context: BillContext) -> list[Flag]:
         total_diff = context.bill_total - expected_total
 
         if total_diff > ARITHMETIC_TOLERANCE:
-            tax_and_discount_missing = (
-                context.tax_total is None and context.discount_total is None
-            )
+            tax_missing = context.tax_total is None
             rounded_total_diff = round_money(total_diff)
             flags.append(
                 Flag(
                     check="arithmetic",
-                    severity="review" if tax_and_discount_missing else "overcharge",
+                    severity="review" if tax_missing else "overcharge",
                     line_no=None,
-                    amount=None if tax_and_discount_missing else rounded_total_diff,
+                    amount=None if tax_missing else rounded_total_diff,
                     evidence=build_evidence(
                         bill_line_text=f"Bill total: {context.bill_total}",
                         rule="arithmetic",

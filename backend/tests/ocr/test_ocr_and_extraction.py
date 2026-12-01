@@ -5,7 +5,13 @@ from decimal import Decimal
 from pathlib import Path
 
 from pipeline.extraction.extractor import extract_bill_from_ocr, parse_footer
-from pipeline.ocr.engine import OcrBox, OcrRow, group_boxes_into_rows, run_ocr
+from pipeline.ocr.engine import (
+    OcrBox,
+    OcrRow,
+    group_boxes_into_rows,
+    preprocess_image,
+    run_ocr,
+)
 
 SAMPLES_DIR = Path(__file__).resolve().parents[3] / "eval" / "sample_bills"
 
@@ -122,3 +128,32 @@ def test_extract_ignores_total_inside_drug_name_and_splits_glued_batch_expiry() 
     assert res.items[1].batch == "B42103"
     assert res.items[1].expiry == "12/2027"
     assert res.items[2].batch == "B42252"
+
+
+def test_preprocess_image_upscales_small_images_to_grayscale() -> None:
+    """preprocess_image upscales images with shorter side < 1500px 2x and converts to L."""
+    from PIL import Image
+
+    small = Image.new("RGB", (800, 400), "white")
+    out_small = preprocess_image(small)
+    assert out_small.size == (1600, 800)
+    assert out_small.mode == "L"
+
+    large = Image.new("RGB", (2000, 1600), "white")
+    out_large = preprocess_image(large)
+    assert out_large.size == (2000, 1600)
+    assert out_large.mode == "L"
+
+
+def test_parse_footer_handles_gst_ocr_confusion_gsy() -> None:
+    """Footer parser handles OCR confusion GSY(5%) -> tax_total and gst_rate."""
+    rows = [
+        OcrRow(page=1, y_center=300, boxes=[], text="Subtotal:Rs.1108.04", confidence=0.98),
+        OcrRow(page=1, y_center=330, boxes=[], text="GSY(5%):Rs.55.40", confidence=0.89),
+        OcrRow(page=1, y_center=360, boxes=[], text="Discount:Rs.0.00", confidence=0.97),
+        OcrRow(page=1, y_center=390, boxes=[], text="Grand Total:Rs.1163.44", confidence=0.98),
+    ]
+    footer = parse_footer(rows)
+    assert footer.tax_total == Decimal("55.40")
+    assert footer.gst_rate == Decimal("0.05")
+    assert footer.bill_total == Decimal("1163.44")

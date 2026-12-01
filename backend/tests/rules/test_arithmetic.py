@@ -95,6 +95,24 @@ def test_arithmetic_bill_total_without_tax_or_discount_flags_review() -> None:
     assert flag.amount is None
 
 
+def test_arithmetic_bill_total_missing_tax_only_flags_review_regression() -> None:
+    """Regression (bill_015): when tax_total is None even if discount_total=0, never flag overcharge."""
+    item = _make_item(qty=Decimal(1), unit_price=Decimal("100.00"), amount=Decimal("100.00"))
+    ctx = BillContext(
+        bill_total=Decimal("105.00"),
+        gst_rate=Decimal("0.05"),
+        items=[item],
+        tax_total=None,
+        discount_total=Decimal("0.00"),
+    )
+
+    flags = check_arithmetic(ctx)
+
+    assert len(flags) == 1
+    assert flags[0].severity == "review"
+    assert flags[0].amount is None
+
+
 def test_arithmetic_bill_total_skipped_when_any_line_has_low_ocr() -> None:
     """If any line has low OCR, bill-total check is skipped and returns bill-level couldnt_verify."""
     good = _make_item(line_no=1, qty=Decimal(1), unit_price=Decimal("50.00"), amount=Decimal("50.00"))

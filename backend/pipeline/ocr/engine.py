@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 import pypdfium2 as pdfium
-from PIL import Image
+from PIL import Image, ImageOps
 from rapidocr_onnxruntime import RapidOCR
 
 
@@ -137,9 +137,20 @@ def group_boxes_into_rows(boxes: list[OcrBox], page: int = 1) -> list[OcrRow]:
     return rows
 
 
-def _ocr_pil_image(image: Image.Image, page: int = 1) -> list[OcrRow]:
+def preprocess_image(img: Image.Image) -> Image.Image:
+    """Upscale 2x (Lanczos) if shorter side < 1500px, convert to grayscale, and autocontrast."""
+    w, h = img.size
+    out = img
+    if min(w, h) < 1500:
+        out = out.resize((w * 2, h * 2), Image.Resampling.LANCZOS)
+    gray = out.convert("L")
+    return ImageOps.autocontrast(gray, cutoff=1)
+
+
+def _ocr_pil_image(image: Image.Image, page: int = 1, preprocess: bool = True) -> list[OcrRow]:
     ocr = _get_ocr()
-    rgb = image.convert("RGB")
+    prepared = preprocess_image(image) if preprocess else image
+    rgb = prepared.convert("RGB")
     raw, _ = ocr(np.array(rgb))
     boxes = _to_ocr_boxes(raw)
     deskewed, changed = deskew_image(rgb, boxes)
@@ -151,7 +162,7 @@ def _ocr_pil_image(image: Image.Image, page: int = 1) -> list[OcrRow]:
     return group_boxes_into_rows(boxes, page=page)
 
 
-def run_ocr(file_path: Path) -> list[OcrRow]:
+def run_ocr(file_path: Path, preprocess: bool = True) -> list[OcrRow]:
     """Run RapidOCR on an image (PNG/JPG) or PDF and return grouped OcrRows."""
     if file_path.suffix.lower() == ".pdf":
         all_rows: list[OcrRow] = []
@@ -160,10 +171,10 @@ def run_ocr(file_path: Path) -> list[OcrRow]:
             for idx in range(len(pdf)):
                 page = pdf[idx]
                 pil_img = page.render(scale=200 / 72).to_pil()
-                all_rows.extend(_ocr_pil_image(pil_img, page=idx + 1))
+                all_rows.extend(_ocr_pil_image(pil_img, page=idx + 1, preprocess=preprocess))
         finally:
             pdf.close()
         return all_rows
 
     with Image.open(file_path) as img:
-        return _ocr_pil_image(img, page=1)
+        return _ocr_pil_image(img, page=1, preprocess=preprocess)

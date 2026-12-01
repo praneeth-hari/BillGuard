@@ -20,12 +20,14 @@ dependencies = [
     "rapidocr-onnxruntime",
     "pillow",
     "numpy",
+    "celery",
+    "python-multipart",
+    "httpx",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest",
-    "httpx",
     "ruff",
     "reportlab",
 ]

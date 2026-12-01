@@ -312,9 +312,10 @@ def check_bill_image(
     index: DrugIndex | None = None,
     use_llm_fallback: bool = False,
     llm_client: LlmClient | None = None,
+    preprocess: bool = True,
 ) -> tuple[ExtractionResult, list[LineItem], list[Flag], Decimal]:
     """Run OCR -> extraction -> (optional LLM fallback) -> matching -> rules."""
-    ocr_rows = run_ocr(image_path)
+    ocr_rows = run_ocr(image_path, preprocess=preprocess)
     extraction = extract_bill_from_ocr(ocr_rows)
 
     if use_llm_fallback and extraction.unparsed_lines:

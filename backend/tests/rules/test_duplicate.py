@@ -69,3 +69,29 @@ def test_duplicate_missing_batch_or_date_does_not_flag() -> None:
     ctx = BillContext(bill_total=None, gst_rate=Decimal("0.12"), items=items)
 
     assert check_duplicate(ctx) == []
+
+
+def test_duplicate_batch_levenshtein_one_char_and_short_batches() -> None:
+    """Batches >= 5 chars with 1-char OCR misread match; short or 2-diff batches do not."""
+    d = date(2026, 11, 1)
+
+    # 1-char OCR misread (B42152 vs 842152, both len 6 >= 5) -> flags duplicate
+    misread = [
+        _make_item(1, "Augpen DS", "B42152", d),
+        _make_item(2, "Augpen DS", "842152", d),
+    ]
+    assert len(check_duplicate(BillContext(bill_total=None, gst_rate=Decimal("0.05"), items=misread))) == 1
+
+    # Genuinely different (>= 2 edits) -> does not flag
+    different = [
+        _make_item(1, "Augpen DS", "B42152", d),
+        _make_item(2, "Augpen DS", "B99152", d),
+    ]
+    assert check_duplicate(BillContext(bill_total=None, gst_rate=Decimal("0.05"), items=different)) == []
+
+    # Short batches (< 5 chars) differing by 1 char -> must NOT match
+    short = [
+        _make_item(1, "Augpen DS", "B101", d),
+        _make_item(2, "Augpen DS", "B102", d),
+    ]
+    assert check_duplicate(BillContext(bill_total=None, gst_rate=Decimal("0.05"), items=short)) == []

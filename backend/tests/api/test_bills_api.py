@@ -1,0 +1,225 @@
+"""Tests for upload storage, bills API, Celery audit task, and expired upload cleanup."""
+
+from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, event, select
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.config import settings
+from app.db import Base, get_db
+from app.main import app
+from app.models import Bill, Drug, Flag, JobEvent, LineItem
+from app.routers.bills import reset_rate_limiter
+from app.storage import MAX_UPLOAD_BYTES, get_upload_path, save_upload
+from workers.celery_app import celery_app
+from workers.tasks import audit_bill, delete_expired_uploads
+
+SAMPLES_DIR = Path(__file__).resolve().parents[3] / "eval" / "sample_bills"
+
+
+@pytest.fixture()
+def test_env(tmp_path: Path) -> Generator[sessionmaker[Session], None, None]:
+    """Configure in-memory SQLite, eager Celery, and tmp UPLOAD_DIR."""
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_fks(dbapi_conn, _connection_record) -> None:
+        cursor = dbapi_conn.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    # Seed one sample drug so matching can work in tests
+    with session_factory() as s:
+        s.add(
+            Drug(
+                brand_name="Aquasol A Capsule",
+                composition="vitamin a 25000 iu",
+                strength="25000 iu",
+                form="capsule",
+                pack_size="strip of 30 capsules",
+                units_per_pack=30,
+                unit_type="capsule",
+                mrp=Decimal("29.73"),
+                mrp_per_unit=Decimal("0.9910"),
+                manufacturer="USV",
+                source_version="test-v1",
+            )
+        )
+        s.commit()
+
+    def _override_get_db() -> Generator[Session, None, None]:
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = _override_get_db
+    reset_rate_limiter()
+
+    orig_upload_dir = settings.UPLOAD_DIR
+    orig_rate = settings.RATE_LIMIT_PER_MINUTE
+    orig_eager = celery_app.conf.task_always_eager
+
+    settings.UPLOAD_DIR = str(tmp_path / "uploads")
+    settings.RATE_LIMIT_PER_MINUTE = 10
+    celery_app.conf.task_always_eager = True
+
+    with patch("workers.tasks.SessionLocal", session_factory):
+        try:
+            yield session_factory
+        finally:
+            app.dependency_overrides.clear()
+            settings.UPLOAD_DIR = orig_upload_dir
+            settings.RATE_LIMIT_PER_MINUTE = orig_rate
+            celery_app.conf.task_always_eager = orig_eager
+            engine.dispose()
+
+
+def test_upload_synthetic_bill_and_get_results(test_env: sessionmaker[Session]) -> None:
+    """Uploading a synthetic bill PNG runs eager audit_bill and returns done + items + flags."""
+    client = TestClient(app)
+    img_bytes = (SAMPLES_DIR / "bill_002.png").read_bytes()
+
+    resp = client.post("/bills", files={"file": ("my_secret_name.png", img_bytes, "image/png")})
+    assert resp.status_code == 202
+    body = resp.json()
+    bill_id = body["bill_id"]
+
+    get_resp = client.get(f"/bills/{bill_id}")
+    assert get_resp.status_code == 200
+    data = get_resp.json()
+    assert data["status"] == "done"
+    assert len(data["line_items"]) >= 1
+    assert isinstance(data["flags"], list)
+    assert "couldnt_verify_count" in data
+
+
+def test_upload_validation_and_rate_limit(test_env: sessionmaker[Session]) -> None:
+    """Wrong file type -> 400, >10 MB -> 413, rate limit -> 429, unknown GET -> 404."""
+    client = TestClient(app)
+
+    bad_type = client.post("/bills", files={"file": ("evil.txt", b"not an image", "text/plain")})
+    assert bad_type.status_code == 400
+
+    too_big = client.post(
+        "/bills",
+        files={"file": ("big.png", b"\x89PNG\r\n\x1a\n" + b"0" * MAX_UPLOAD_BYTES, "image/png")},
+    )
+    assert too_big.status_code == 413
+
+    assert client.get("/bills/99999").status_code == 404
+
+    settings.RATE_LIMIT_PER_MINUTE = 2
+    reset_rate_limiter()
+    valid_png = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+    with patch("app.routers.bills.audit_bill.delay"):
+        assert client.post("/bills", files={"file": ("a.png", valid_png, "image/png")}).status_code == 202
+        assert client.post("/bills", files={"file": ("b.png", valid_png, "image/png")}).status_code == 202
+        limited = client.post("/bills", files={"file": ("c.png", valid_png, "image/png")})
+        assert limited.status_code == 429
+
+
+def test_audit_bill_retries_and_marks_failed_with_job_event(
+    test_env: sessionmaker[Session],
+) -> None:
+    """A stage raising an error retries and marks bill failed with a safe JobEvent error."""
+    valid_png = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+    file_key = save_upload(valid_png)
+
+    with test_env() as s:
+        bill = Bill(
+            status="queued",
+            file_key=file_key,
+            file_sha256="a" * 64,
+            expires_at=datetime.now(UTC) + timedelta(hours=24),
+        )
+        s.add(bill)
+        s.commit()
+        bill_id = bill.id
+
+    with patch("workers.tasks.run_ocr", side_effect=RuntimeError("ocr engine crashed")):
+        audit_bill.delay(bill_id)
+
+    with test_env() as s:
+        updated = s.get(Bill, bill_id)
+        assert updated is not None
+        assert updated.status == "failed"
+        events = s.scalars(select(JobEvent).where(JobEvent.bill_id == bill_id)).all()
+        failed_events = [e for e in events if e.status == "failed"]
+        assert len(failed_events) >= 1
+        assert "RuntimeError: ocr engine crashed" in (failed_events[-1].error or "")
+        assert "Traceback" not in (failed_events[-1].error or "")
+
+
+def test_delete_expired_uploads_removes_expired_and_keeps_fresh(
+    test_env: sessionmaker[Session],
+) -> None:
+    """delete_expired_uploads deletes expired bills + files and keeps unexpired ones."""
+    fixed_now = datetime(2026, 12, 1, 12, 0, 0, tzinfo=UTC)
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+    expired_key = save_upload(png_bytes)
+    fresh_key = save_upload(png_bytes)
+
+    with test_env() as s:
+        expired_bill = Bill(
+            status="done",
+            file_key=expired_key,
+            file_sha256="b" * 64,
+            expires_at=fixed_now - timedelta(minutes=5),
+        )
+        expired_bill.line_items.append(
+            LineItem(
+                line_no=1,
+                raw_text="row",
+                name="row",
+                qty=Decimal(1),
+                unit_price=Decimal("10.00"),
+                amount=Decimal("10.00"),
+                confidence=0.95,
+            )
+        )
+        expired_bill.flags.append(
+            Flag(
+                check="duplicate",
+                severity="review",
+                amount=None,
+                evidence={"rule": "duplicate"},
+                confidence=0.95,
+                message="dup",
+            )
+        )
+        fresh_bill = Bill(
+            status="done",
+            file_key=fresh_key,
+            file_sha256="c" * 64,
+            expires_at=fixed_now + timedelta(hours=12),
+        )
+        s.add_all([expired_bill, fresh_bill])
+        s.commit()
+        expired_id, fresh_id = expired_bill.id, fresh_bill.id
+
+    deleted_count = delete_expired_uploads(now_iso=fixed_now.isoformat())
+    assert deleted_count == 1
+    assert not get_upload_path(expired_key).exists()
+    assert get_upload_path(fresh_key).exists()
+
+    with test_env() as s:
+        assert s.get(Bill, expired_id) is None
+        assert s.get(Bill, fresh_id) is not None
+        assert s.scalars(select(LineItem)).all() == []
+        assert s.scalars(select(Flag)).all() == []

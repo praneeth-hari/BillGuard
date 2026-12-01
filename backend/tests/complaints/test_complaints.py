@@ -162,7 +162,16 @@ def _seed_done_bill(db: Session, *, with_overcharge: bool = True) -> Bill:
                 check="above_mrp",
                 severity="overcharge",
                 amount=Decimal("15.00"),
-                evidence={"unit_mrp": "30.00", "billed_unit_price": "45.00"},
+                evidence={
+                    "bill_line_text": "Dolo 650mg 1 45.00 45.00",
+                    "rule": "above_mrp",
+                    "values_compared": {
+                        "unit_price": "45.00",
+                        "mrp": "30.00",
+                        "qty": "1",
+                    },
+                    "formula": "(unit_price - mrp) * qty",
+                },
                 confidence=0.95,
                 message="Billed above MRP.",
             )
@@ -188,8 +197,15 @@ def test_complaint_en_hi_te_contain_overcharge_and_exclude_review_accusation(
 
         # Exact overcharge facts present
         assert "Dolo 650mg" in body
+        assert "Charged above MRP" in body
+        assert "45.00" in body
+        assert "30.00" in body
         assert "15.00" in body
         assert "200.00" in body
+
+        # Raw check codes must never appear in complaint text
+        for raw_code in ("above_mrp", "ceiling_price", "arithmetic", "duplicate", "generic_saving"):
+            assert raw_code not in body
 
         # Review and info items are never accused or included as overcharges
         assert "Azithral 500" not in body
@@ -199,13 +215,19 @@ def test_complaint_en_hi_te_contain_overcharge_and_exclude_review_accusation(
         assert "Amoxycillin 500" in body
         assert "12.00" not in body
 
-        # Required placeholders and escalation guidance
+        # Required placeholders, closing attachment note, and escalation guidance
         assert "[Your name]" in body
         assert "[Bill number]" in body
         assert "[Date]" in body
         assert "CC:" in body
         assert "NPPA" in body
         assert "Pharma Jan Samadhan" in body
+        if lang == "en":
+            assert "Attached: copy of the bill" in body
+        elif lang == "hi":
+            assert "संलग्न: बिल की प्रति" in body
+        else:
+            assert "జతపరచబడినవి: బిల్లు కాపీ" in body
 
     saved = db_session.scalars(select(Complaint).where(Complaint.bill_id == bill.id)).all()
     assert [c.language for c in saved] == ["en", "hi", "te"]
@@ -261,7 +283,10 @@ def test_english_llm_polish_accepts_valid_rephrase_and_rejects_bad_edits() -> No
                 item_name="Dolo 650mg",
                 check="above_mrp",
                 amount=Decimal("15.00"),
-                evidence_note="MRP Rs. 30.00 vs billed Rs. 45.00",
+                label="Charged above MRP",
+                summary="Unit price ₹45.00 is higher than MRP ₹30.00.",
+                reference="MRP printed on bill",
+                calculation="(₹45.00 − ₹30.00) × 1 = ₹15.00",
             )
         ],
         unverified_items=[],
@@ -276,10 +301,11 @@ def test_english_llm_polish_accepts_valid_rephrase_and_rejects_bad_edits() -> No
         "Bill Number: [Bill number]\n\n"
         "Dear Sir/Madam,\n"
         "Please review Bill [Bill number] (total billed: Rs. 200.00). "
-        "Dolo 650mg shows a possible overcharge of Rs. 15.00 "
-        "(MRP Rs. 30.00 vs billed Rs. 45.00), making the total possible overcharge Rs. 15.00.\n"
+        "Total possible overcharge is Rs. 15.00: Dolo 650mg was billed at ₹45.00 vs MRP ₹30.00 "
+        "((₹45.00 − ₹30.00) × 1 = ₹15.00).\n"
         "If unresolved, I may contact NPPA or Pharma Jan Samadhan.\n"
-        "Sincerely,\n[Your name]"
+        "Sincerely,\n[Your name]\n"
+        "Attached: copy of the bill"
     )
     accepted = polish_english_complaint(
         template_body,

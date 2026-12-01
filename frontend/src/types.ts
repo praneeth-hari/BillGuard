@@ -26,6 +26,15 @@ export interface LineItem {
   match_score: number | null;
 }
 
+export interface FlagDisplay {
+  title: string;
+  summary: string;
+  reference: string;
+  calculation: string;
+  amount_text: string;
+  stale: boolean;
+}
+
 export interface BillFlag {
   id: number;
   line_item_id: number | null;
@@ -35,6 +44,7 @@ export interface BillFlag {
   evidence: Record<string, unknown>;
   confidence: number;
   message: string;
+  display?: FlagDisplay;
 }
 
 export interface BillResult {

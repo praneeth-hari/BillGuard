@@ -7,7 +7,35 @@ interface ResultsScreenProps {
   onStartOver: () => void;
 }
 
-function formatMoney(value: string | null): string {
+const FALLBACK_LABELS: Record<string, string> = {
+  arithmetic: "Calculation error",
+  above_mrp: "Charged above MRP",
+  ceiling_price: "Above government ceiling price",
+  duplicate: "Possible duplicate item",
+  generic_saving: "Cheaper generic available",
+};
+
+const MONEY_KEYS = new Set([
+  "unit_price",
+  "mrp",
+  "ceiling_price",
+  "allowed_unit_price",
+  "expected_amount",
+  "billed_amount",
+  "difference",
+  "tolerance",
+  "bill_total",
+  "sum_of_line_amounts",
+  "tax_total",
+  "discount_total",
+  "expected_total",
+  "subtotal",
+  "billed_unit_price",
+  "generic_unit_price",
+  "possible_saving",
+]);
+
+function formatMoney(value: string | null | undefined): string {
   if (value === null || value === undefined || value === "") {
     return "—";
   }
@@ -18,6 +46,43 @@ function formatMoney(value: string | null): string {
   return `₹${num.toFixed(2)}`;
 }
 
+function formatComparedValue(key: string, val: unknown): string {
+  if (val === null || val === undefined) return "—";
+  if (MONEY_KEYS.has(key)) {
+    return formatMoney(String(val));
+  }
+  return String(val);
+}
+
+function getFlagTitle(flag: BillFlag): string {
+  return flag.display?.title ?? FALLBACK_LABELS[flag.check] ?? flag.check;
+}
+
+function isStaleFlag(flag: BillFlag): boolean {
+  if (flag.display?.stale) return true;
+  const vc = flag.evidence?.values_compared as Record<string, unknown> | undefined;
+  if (vc && typeof vc.age_days === "number" && typeof vc.max_age_days === "number") {
+    return vc.age_days > vc.max_age_days;
+  }
+  return false;
+}
+
+function computeGenericSavingTotal(flags: BillFlag[]): number {
+  let total = 0;
+  for (const flag of flags) {
+    if (flag.check !== "generic_saving") continue;
+    const vc = flag.evidence?.values_compared as Record<string, unknown> | undefined;
+    const raw = vc?.possible_saving ?? flag.amount;
+    if (raw !== undefined && raw !== null) {
+      const n = Number(raw);
+      if (!Number.isNaN(n) && n > 0) {
+        total += n;
+      }
+    }
+  }
+  return total;
+}
+
 function EvidencePanel({
   flag,
   lineItem,
@@ -26,32 +91,81 @@ function EvidencePanel({
   lineItem: LineItem | undefined;
 }) {
   const ev = flag.evidence ?? {};
-  const entries = Object.entries(ev);
+  const vc =
+    ev.values_compared && typeof ev.values_compared === "object"
+      ? (ev.values_compared as Record<string, unknown>)
+      : null;
+
+  const billLineText =
+    lineItem?.raw_text ||
+    (typeof ev.bill_line_text === "string" ? ev.bill_line_text : "") ||
+    lineItem?.name ||
+    "Bill total";
+
+  const title = getFlagTitle(flag);
+  const summary = flag.display?.summary ?? flag.message;
+  const reference = flag.display?.reference ?? "Reference check";
+  const calculation =
+    flag.display?.calculation ??
+    (flag.severity === "couldnt_verify" || flag.severity === "review" || flag.amount === null
+      ? "Not counted"
+      : formatMoney(flag.amount));
+  const amountText =
+    flag.severity === "couldnt_verify" || flag.severity === "review"
+      ? "Not counted"
+      : (flag.display?.amount_text ??
+        (flag.amount !== null ? formatMoney(flag.amount) : "Not counted"));
+  const stale = isStaleFlag(flag);
 
   return (
-    <div className="evidence-panel" role="region" aria-label={`Evidence for ${flag.check}`}>
+    <div className="evidence-panel" role="region" aria-label={`Evidence for ${title}`}>
+      {stale && (
+        <div className="alert alert-warn evidence-stale" role="note">
+          <span aria-hidden="true">⚠</span> Reference price list is older than the allowed age
+          limit, so this is flagged for manual verification only.
+        </div>
+      )}
+
       <dl className="evidence-list">
-        {lineItem && (
-          <>
-            <dt>Bill line</dt>
-            <dd>{lineItem.raw_text || lineItem.name}</dd>
-          </>
-        )}
-        <dt>Rule</dt>
-        <dd>{flag.check}</dd>
-        {flag.severity !== "couldnt_verify" && flag.amount !== null && (
-          <>
-            <dt>Flagged amount</dt>
-            <dd>{formatMoney(flag.amount)}</dd>
-          </>
-        )}
-        {entries.map(([key, val]) => (
-          <div key={key} className="evidence-pair">
-            <dt>{key.replace(/_/g, " ")}</dt>
-            <dd>{typeof val === "object" && val !== null ? JSON.stringify(val) : String(val)}</dd>
-          </div>
-        ))}
+        <div className="evidence-pair">
+          <dt>On your bill</dt>
+          <dd>{billLineText}</dd>
+        </div>
+        <div className="evidence-pair">
+          <dt>What we checked</dt>
+          <dd>
+            <strong>{title}</strong> — {summary}
+          </dd>
+        </div>
+        <div className="evidence-pair">
+          <dt>Reference</dt>
+          <dd>{reference}</dd>
+        </div>
+        <div className="evidence-pair">
+          <dt>Calculation</dt>
+          <dd>{calculation}</dd>
+        </div>
+        <div className="evidence-pair">
+          <dt>Amount</dt>
+          <dd>{amountText}</dd>
+        </div>
       </dl>
+
+      {vc && Object.keys(vc).length > 0 && (
+        <div className="compared-values">
+          <div className="compared-heading">Values compared</div>
+          <dl className="evidence-list">
+            {Object.entries(vc).map(([key, val]) => (
+              <div key={key} className="evidence-pair">
+                <dt>{key.replace(/_/g, " ")}</dt>
+                <dd>{formatComparedValue(key, val)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+
+      <div className="rule-id-line">Rule id: {flag.check}</div>
     </div>
   );
 }
@@ -73,6 +187,8 @@ function FlagCard({
 }) {
   const [expanded, setExpanded] = useState(false);
   const title = lineItem ? lineItem.name : "Bill total";
+  const plainLabel = getFlagTitle(flag);
+  const summary = flag.display?.summary ?? flag.message;
 
   return (
     <article className="flag-card">
@@ -80,11 +196,11 @@ function FlagCard({
         <span className={`badge ${badgeClass}`}>
           <span aria-hidden="true">{badgeIcon}</span> {badgeText}
         </span>
-        <span className="flag-check">{flag.check}</span>
+        <span className="flag-check">{plainLabel}</span>
       </div>
 
       <h4 className="flag-title">{title}</h4>
-      <p className="flag-message">{flag.message}</p>
+      <p className="flag-message">{summary}</p>
 
       {!hideAmount && flag.amount !== null && (
         <p className="flag-amount">
@@ -118,18 +234,11 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
   const overcharges = bill.flags.filter((f) => f.severity === "overcharge");
   const reviews = bill.flags.filter((f) => f.severity === "review" || f.severity === "info");
   const unverified = bill.flags.filter((f) => f.severity === "couldnt_verify");
+  const genericFlags = bill.flags.filter((f) => f.check === "generic_saving");
+  const genericSavingTotal = computeGenericSavingTotal(genericFlags);
 
-  const staleCeilingFlag = bill.flags.find(
-    (f) =>
-      f.check === "ceiling_price" &&
-      (f.message.toLowerCase().includes("stale") ||
-        f.message.toLowerCase().includes("old") ||
-        f.evidence?.stale === true),
-  );
-  const staleEffectiveDate =
-    typeof staleCeilingFlag?.evidence?.effective_date === "string"
-      ? staleCeilingFlag.evidence.effective_date
-      : null;
+  const staleCeilingFlag = bill.flags.find((f) => f.check === "ceiling_price" && isStaleFlag(f));
+  const staleReference = staleCeilingFlag?.display?.reference;
 
   return (
     <div className="results-stack">
@@ -148,15 +257,25 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
             <span className="stat-label">Couldn&apos;t verify</span>
             <strong className="stat-value">{bill.couldnt_verify_count} items</strong>
           </div>
+          {genericFlags.length > 0 && (
+            <div className="summary-stat stat-saving">
+              <span className="stat-label">Possible saving with generics</span>
+              <strong className="stat-value">
+                {genericSavingTotal > 0 ? formatMoney(genericSavingTotal.toFixed(2)) : `${genericFlags.length} item(s)`}
+              </strong>
+            </div>
+          )}
         </div>
 
         {staleCeilingFlag && (
           <div className="alert alert-warn" role="note">
             <span aria-hidden="true">⚠</span>{" "}
-            <strong>Reference price date notice:</strong> The NPPA ceiling price list in use
-            {staleEffectiveDate ? ` (effective ${staleEffectiveDate})` : ""} is older than 400 days
-            relative to this bill, so ceiling-price checks are marked for manual review rather than
-            flagged as overcharges.
+            <strong>Reference price date notice:</strong>{" "}
+            {staleReference
+              ? `The ${staleReference} is older than 400 days relative to this bill`
+              : "The NPPA ceiling price list in use is older than 400 days relative to this bill"}
+            , so ceiling-price checks are marked for manual review rather than flagged as
+            overcharges.
           </div>
         )}
 

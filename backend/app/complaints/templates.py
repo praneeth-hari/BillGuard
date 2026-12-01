@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from app.display import get_check_label
+
 
 @dataclass(frozen=True)
 class OverchargeEntry:
@@ -13,7 +15,10 @@ class OverchargeEntry:
     item_name: str
     check: str
     amount: Decimal | None
-    evidence_note: str | None = None
+    label: str = ""
+    summary: str = ""
+    reference: str = ""
+    calculation: str = ""
 
 
 @dataclass(frozen=True)
@@ -33,38 +38,54 @@ def _fmt_rs(value: Decimal | None) -> str | None:
     return f"Rs. {value.quantize(Decimal('0.01'))}"
 
 
+def _entry_label(entry: OverchargeEntry) -> str:
+    return entry.label or get_check_label(entry.check)
+
+
 def _format_overcharge_line_en(entry: OverchargeEntry) -> str:
+    label = _entry_label(entry)
     amt = _fmt_rs(entry.amount)
-    parts = [f"- {entry.item_name} ({entry.check})"]
-    if amt is not None:
-        parts.append(f": possible overcharge of {amt}")
-    else:
-        parts.append(": possible duplicate billing")
-    if entry.evidence_note:
-        parts.append(f" [{entry.evidence_note}]")
-    return "".join(parts)
+    details: list[str] = []
+    if entry.summary:
+        details.append(entry.summary)
+    if entry.reference:
+        details.append(f"Reference: {entry.reference}")
+    if entry.calculation:
+        details.append(f"Calculation: {entry.calculation}")
+    elif amt is not None:
+        details.append(f"Excess amount: {amt}")
+    joined = " ".join(details) if details else (f"Excess amount: {amt}" if amt else "Possible billing discrepancy.")
+    return f"- {entry.item_name} — {label}: {joined}"
 
 
 def _format_overcharge_line_hi(entry: OverchargeEntry) -> str:
+    label = _entry_label(entry)
     amt = _fmt_rs(entry.amount)
-    if amt is not None:
-        base = f"- {entry.item_name} ({entry.check}): संभावित अधिक शुल्क {amt}"
-    else:
-        base = f"- {entry.item_name} ({entry.check}): संभावित दोहराव शुल्क"
-    if entry.evidence_note:
-        base += f" [{entry.evidence_note}]"
-    return base
+    parts = [f"- {entry.item_name} ({label})"]
+    if entry.summary:
+        parts.append(entry.summary)
+    if entry.reference:
+        parts.append(f"संदर्भ: {entry.reference}")
+    if entry.calculation:
+        parts.append(f"गणना: {entry.calculation}")
+    elif amt is not None:
+        parts.append(f"अतिरिक्त राशि: {amt}")
+    return ": ".join(parts[:2]) + (" | " + " | ".join(parts[2:]) if len(parts) > 2 else "")
 
 
 def _format_overcharge_line_te(entry: OverchargeEntry) -> str:
+    label = _entry_label(entry)
     amt = _fmt_rs(entry.amount)
-    if amt is not None:
-        base = f"- {entry.item_name} ({entry.check}): అదనపు ఛార్జీ అవకాశం {amt}"
-    else:
-        base = f"- {entry.item_name} ({entry.check}): డూప్లికేట్ బిల్లింగ్ అవకాశం"
-    if entry.evidence_note:
-        base += f" [{entry.evidence_note}]"
-    return base
+    parts = [f"- {entry.item_name} ({label})"]
+    if entry.summary:
+        parts.append(entry.summary)
+    if entry.reference:
+        parts.append(f"ఆధారం: {entry.reference}")
+    if entry.calculation:
+        parts.append(f"లెక్క: {entry.calculation}")
+    elif amt is not None:
+        parts.append(f"అదనపు మొత్తం: {amt}")
+    return ": ".join(parts[:2]) + (" | " + " | ".join(parts[2:]) if len(parts) > 2 else "")
 
 
 def render_complaint_template(language: str, ctx: ComplaintContext) -> str:
@@ -120,7 +141,7 @@ def _render_en(ctx: ComplaintContext) -> str:
                     else ""
                 )
                 + ". Based on a check of the billed line items against printed/official reference "
-                "prices and bill arithmetic, the following items show a possible overcharge"
+                "prices and bill calculations, the following items show a possible overcharge"
                 + (
                     f" (total possible overcharge: {_fmt_rs(ctx.total_possible_overcharge)})"
                     if ctx.total_possible_overcharge is not None
@@ -161,6 +182,8 @@ def _render_en(ctx: ComplaintContext) -> str:
             "",
             "Sincerely,",
             "[Your name]",
+            "",
+            "Attached: copy of the bill",
         ]
     )
     return "\n".join(lines)
@@ -247,6 +270,8 @@ def _render_hi(ctx: ComplaintContext) -> str:
             "",
             "भवदीय,",
             "[Your name]",
+            "",
+            "संलग्न: बिल की प्रति",
         ]
     )
     return "\n".join(lines)
@@ -334,6 +359,8 @@ def _render_te(ctx: ComplaintContext) -> str:
             "",
             "ఇట్లు,",
             "[Your name]",
+            "",
+            "జతపరచబడినవి: బిల్లు కాపీ",
         ]
     )
     return "\n".join(lines)

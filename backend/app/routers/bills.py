@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.complaints.service import generate_and_save_complaint
 from app.config import settings
 from app.db import get_db
+from app.display import build_flag_display
 from app.models import Bill
 from app.storage import (
     UnsupportedFileTypeError,
@@ -127,6 +128,13 @@ def get_bill(bill_id: int, db: Annotated[Session, Depends(get_db)]) -> dict[str,
             "evidence": flag.evidence,
             "confidence": flag.confidence,
             "message": flag.message,
+            "display": build_flag_display(
+                check=flag.check,
+                severity=flag.severity,
+                amount=flag.amount,
+                evidence=flag.evidence,
+                message=flag.message,
+            ),
         }
         for flag in bill.flags
     ]

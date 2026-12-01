@@ -7,7 +7,6 @@ import re
 from collections import Counter
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -17,23 +16,11 @@ from app.complaints.templates import (
     render_complaint_template,
 )
 from app.config import settings
-from app.models import Bill, Complaint, Flag
+from app.display import build_flag_display
+from app.models import Bill, Complaint
 from pipeline.llm_guard.guard import LlmClient, OllamaClient
 
 _NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
-
-
-def _extract_evidence_note(flag: Flag) -> str | None:
-    evidence: dict[str, Any] = flag.evidence or {}
-    parts: list[str] = []
-    if "unit_mrp" in evidence and "billed_unit_price" in evidence:
-        parts.append(f"MRP Rs. {evidence['unit_mrp']} vs billed Rs. {evidence['billed_unit_price']}")
-    elif "ceiling_per_pack" in evidence:
-        src = evidence.get("source_version", "NPPA")
-        parts.append(f"ceiling Rs. {evidence['ceiling_per_pack']} ({src})")
-    elif "expected" in evidence and "billed" in evidence:
-        parts.append(f"expected Rs. {evidence['expected']} vs billed Rs. {evidence['billed']}")
-    return "; ".join(parts) if parts else None
 
 
 def build_complaint_context(bill: Bill) -> ComplaintContext:
@@ -48,12 +35,22 @@ def build_complaint_context(bill: Bill) -> ComplaintContext:
         if flag.severity == "overcharge":
             line_item = items_by_id.get(flag.line_item_id) if flag.line_item_id else None
             item_name = line_item.name if line_item is not None else "Bill Total"
+            display = build_flag_display(
+                check=flag.check,
+                severity=flag.severity,
+                amount=flag.amount,
+                evidence=flag.evidence,
+                message=flag.message,
+            )
             overcharge_items.append(
                 OverchargeEntry(
                     item_name=item_name,
                     check=flag.check,
                     amount=Decimal(str(flag.amount)) if flag.amount is not None else None,
-                    evidence_note=_extract_evidence_note(flag),
+                    label=display["title"],
+                    summary=display["summary"],
+                    reference=display["reference"],
+                    calculation=display["calculation"],
                 )
             )
         elif flag.severity == "couldnt_verify":

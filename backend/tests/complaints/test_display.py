@@ -1,0 +1,117 @@
+"""Unit tests for shared plain-language check labels and flag display builder."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from app.display import CHECK_LABELS, build_flag_display
+
+
+def test_build_flag_display_for_all_five_checks() -> None:
+    # 1. above_mrp
+    above = build_flag_display(
+        check="above_mrp",
+        severity="overcharge",
+        amount=Decimal("30.00"),
+        evidence={
+            "bill_line_text": "1 Avomine Tablet B42041 12/2027 2 70.98 141.96",
+            "rule": "above_mrp",
+            "values_compared": {"unit_price": "70.98", "mrp": "55.98", "qty": "2"},
+            "formula": "(unit_price - mrp) * qty",
+        },
+    )
+    assert above["title"] == CHECK_LABELS["above_mrp"]
+    assert "₹70.98" in above["summary"] and "₹55.98" in above["summary"]
+    assert above["reference"] == "MRP printed on bill"
+    assert above["calculation"] == "(₹70.98 − ₹55.98) × 2 = ₹30.00"
+    assert above["amount_text"] == "₹30.00"
+    assert above["stale"] is False
+
+    # 2. ceiling_price (stale and active)
+    stale_ceiling = build_flag_display(
+        check="ceiling_price",
+        severity="review",
+        amount=None,
+        evidence={
+            "bill_line_text": "2 Paracetamol 500 10 25.00 25.00",
+            "rule": "ceiling_price",
+            "values_compared": {
+                "effective_date": "2020-09-30",
+                "as_of": "2026-11-05",
+                "age_days": 2227,
+                "max_age_days": 400,
+            },
+            "order_no": "DPCO 2013",
+            "effective_date": "2020-09-30",
+            "source_version": "nppa-dpco-2020-09",
+        },
+    )
+    assert stale_ceiling["title"] == "Above government ceiling price"
+    assert stale_ceiling["stale"] is True
+    assert "30 Sep 2020" in stale_ceiling["reference"]
+    assert "DPCO 2013" in stale_ceiling["reference"]
+    assert stale_ceiling["amount_text"] == "Not counted"
+
+    # 3. arithmetic (line level)
+    arith = build_flag_display(
+        check="arithmetic",
+        severity="overcharge",
+        amount=Decimal("10.00"),
+        evidence={
+            "bill_line_text": "3 Sample Tab 2 20.00 50.00",
+            "rule": "arithmetic",
+            "values_compared": {
+                "qty": "2",
+                "unit_price": "20.00",
+                "expected_amount": "40.00",
+                "billed_amount": "50.00",
+                "difference": "10.00",
+            },
+        },
+    )
+    assert arith["title"] == "Calculation error"
+    assert "₹50.00" in arith["summary"] and "₹40.00" in arith["summary"]
+    assert arith["calculation"] == "₹50.00 − (2 × ₹20.00) = ₹10.00"
+    assert arith["amount_text"] == "₹10.00"
+
+    # 4. duplicate
+    dup = build_flag_display(
+        check="duplicate",
+        severity="review",
+        amount=None,
+        evidence={
+            "bill_line_text": "4 Dolo 650 1 30.00 30.00",
+            "rule": "duplicate",
+            "values_compared": {
+                "first_line_no": 1,
+                "item_date": "2026-11-05",
+                "batch": "B123",
+            },
+        },
+    )
+    assert dup["title"] == "Possible duplicate item"
+    assert "line 1" in dup["summary"]
+    assert dup["amount_text"] == "Not counted"
+
+    # 5. generic_saving
+    gen = build_flag_display(
+        check="generic_saving",
+        severity="info",
+        amount=None,
+        evidence={
+            "bill_line_text": "5 Branded Tab 10 50.00 50.00",
+            "rule": "generic_saving",
+            "values_compared": {
+                "billed_unit_price": "50.00",
+                "generic_unit_price": "12.00",
+                "qty": "1",
+                "possible_saving": "38.00",
+            },
+            "generic_name": "Paracetamol 500mg",
+            "source_version": "pmbjp-2026",
+        },
+    )
+    assert gen["title"] == "Cheaper generic available"
+    assert "Paracetamol 500mg" in gen["summary"]
+    assert gen["calculation"] == "(₹50.00 − ₹12.00) × 1 = ₹38.00"
+    assert gen["amount_text"] == "₹38.00"

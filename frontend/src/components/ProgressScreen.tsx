@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { BillStatus } from "../types";
 
 interface ProgressScreenProps {
@@ -23,7 +24,20 @@ function stageIndex(status: BillStatus): number {
 }
 
 export function ProgressScreen({ billId, status, error, onRetry }: ProgressScreenProps) {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const currentIdx = stageIndex(status);
+
+  useEffect(() => {
+    if (status === "done" || status === "failed") {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [status]);
 
   return (
     <section className="card" aria-labelledby="progress-heading">
@@ -42,8 +56,15 @@ export function ProgressScreen({ billId, status, error, onRetry }: ProgressScree
       ) : (
         <>
           <p className="muted" aria-live="polite">
-            Current stage: <strong>{STAGES[currentIdx]?.label ?? status}</strong>
+            Current stage: <strong>{STAGES[currentIdx]?.label ?? status}</strong> · Elapsed:{" "}
+            <strong>{elapsedSeconds}s</strong>
           </p>
+          {elapsedSeconds > 30 && (
+            <div className="privacy-box" role="status">
+              Still working — reading your bill and checking it against over 250,000 medicines can
+              take up to a minute.
+            </div>
+          )}
           <ol className="stage-list">
             {STAGES.map((stage, idx) => {
               const isDone = idx < currentIdx || status === "done";

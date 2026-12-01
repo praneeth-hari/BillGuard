@@ -106,6 +106,10 @@ export function App() {
           <ComplaintScreen billId={bill.bill_id} onBack={() => setScreen("results")} />
         )}
       </main>
+
+      <footer className="app-footer">
+        BillGuard checks bills against official reference prices. It is not legal advice.
+      </footer>
     </div>
   );
 }

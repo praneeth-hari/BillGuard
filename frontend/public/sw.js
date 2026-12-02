@@ -1,4 +1,4 @@
-const SHELL_CACHE = "billguard-shell-v1";
+const SHELL_CACHE = "billguard-shell-v2";
 const SHELL_URLS = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -31,7 +31,25 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // App shell navigation / static assets only.
+  // Pages and the shell files: network first, so a new deploy shows up at once.
+  // The cached copy is only a fallback when the user is offline.
+  const isShell = request.mode === "navigate" || SHELL_URLS.includes(url.pathname);
+  if (isShell) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match("/index.html")))
+    );
+    return;
+  }
+
+  // Other static assets (hashed filenames): cache first.
   event.respondWith(
     caches.match(request).then((cached) => cached || fetch(request))
   );

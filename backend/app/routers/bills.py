@@ -188,6 +188,7 @@ class ComplaintRequest(BaseModel):
 
     language: Literal["en", "hi", "te"]
     polish: bool | None = None
+    tone: Literal["polite", "firm"] = "polite"
 
 
 @router.post("/{bill_id}/complaint")
@@ -211,6 +212,7 @@ def create_complaint(
         bill,
         payload.language,
         polish=payload.polish,
+        tone=payload.tone,
     )
     return {
         "id": complaint.id,

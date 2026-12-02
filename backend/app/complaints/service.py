@@ -23,7 +23,9 @@ from pipeline.llm_guard.guard import LlmClient, OllamaClient
 _NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 
 
-def build_complaint_context(bill: Bill) -> ComplaintContext:
+def build_complaint_context(
+    bill: Bill, language: str = "en", tone: str = "polite"
+) -> ComplaintContext:
     """Extract only overcharge and couldnt_verify facts from stored bill rows."""
     items_by_id = {item.id: item for item in bill.line_items}
 
@@ -41,6 +43,7 @@ def build_complaint_context(bill: Bill) -> ComplaintContext:
                 amount=flag.amount,
                 evidence=flag.evidence,
                 message=flag.message,
+                lang=language,
             )
             overcharge_items.append(
                 OverchargeEntry(
@@ -70,6 +73,7 @@ def build_complaint_context(bill: Bill) -> ComplaintContext:
         ),
         overcharge_items=overcharge_items,
         unverified_items=unverified_items,
+        tone=tone,
     )
 
 
@@ -135,10 +139,11 @@ def generate_and_save_complaint(
     language: str,
     *,
     polish: bool | None = None,
+    tone: str = "polite",
     llm_client: LlmClient | None = None,
 ) -> Complaint:
     """Build, optionally polish (EN only), and persist a complaint draft."""
-    ctx = build_complaint_context(bill)
+    ctx = build_complaint_context(bill, language, tone)
     body = render_complaint_template(language, ctx)
 
     use_polish = settings.ENABLE_COMPLAINT_LLM_POLISH if polish is None else polish

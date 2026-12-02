@@ -72,6 +72,8 @@ export interface BillResult {
 
 export type ComplaintLanguage = "en" | "hi" | "te";
 
+export type ComplaintTone = "polite" | "firm";
+
 export interface ComplaintResponse {
   id: number;
   bill_id: number;

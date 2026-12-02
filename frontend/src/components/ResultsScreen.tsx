@@ -3,6 +3,8 @@ import type { KeyboardEvent } from "react";
 import { formatMoneyInr, useT } from "../i18n";
 import type { Messages } from "../i18n";
 import type { BillFlag, BillResult, LineItem } from "../types";
+import { AskAboutBill } from "./AskAboutBill";
+import { CheckExplain } from "./CheckExplain";
 import { RangeBar } from "./RangeBar";
 import { ReadAloud } from "./ReadAloud";
 import { ReportHeader } from "./ReportHeader";
@@ -163,6 +165,7 @@ function FlagEvidenceBlock({
           <dd className="tabular">{amountText}</dd>
         </div>
       </dl>
+      <CheckExplain flag={flag} />
     </div>
   );
 }
@@ -488,6 +491,8 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
           </tbody>
         </table>
       </div>
+
+      <AskAboutBill bill={bill} genericSavingTotal={genericSavingTotal} />
 
       <footer className="report-footer">
         <div className="report-footer-row">

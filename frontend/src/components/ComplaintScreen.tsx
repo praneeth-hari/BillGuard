@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { generateComplaint } from "../api";
 import { useT } from "../i18n";
-import type { BillFlag, ComplaintLanguage } from "../types";
+import type { BillFlag, ComplaintLanguage, ComplaintTone } from "../types";
 import { ReportHeader } from "./ReportHeader";
 import { WhereToSend } from "./WhereToSend";
 
@@ -20,6 +20,7 @@ const LANGUAGES: { code: ComplaintLanguage; label: string }[] = [
 export function ComplaintScreen({ billId, flags = [], onBack }: ComplaintScreenProps) {
   const { lang: uiLang, t } = useT();
   const [language, setLanguage] = useState<ComplaintLanguage>(uiLang);
+  const [tone, setTone] = useState<ComplaintTone>("polite");
   const [body, setBody] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +36,7 @@ export function ComplaintScreen({ billId, flags = [], onBack }: ComplaintScreenP
     setError(null);
     setCopied(false);
 
-    generateComplaint(billId, language)
+    generateComplaint(billId, language, tone)
       .then((res) => {
         if (active) setBody(res.body);
       })
@@ -51,7 +52,7 @@ export function ComplaintScreen({ billId, flags = [], onBack }: ComplaintScreenP
     return () => {
       active = false;
     };
-  }, [billId, language, t.complaintFailed]);
+  }, [billId, language, tone, t.complaintFailed]);
 
   async function handleCopy() {
     try {
@@ -101,6 +102,21 @@ export function ComplaintScreen({ billId, flags = [], onBack }: ComplaintScreenP
             </button>
           ))}
         </div>
+
+        <div className="lang-tabs" role="group" aria-label={t.toneLabel}>
+          {(["polite", "firm"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={`lang-tab ${tone === option ? "lang-tab-active" : ""}`}
+              aria-pressed={tone === option}
+              onClick={() => setTone(option)}
+            >
+              {option === "polite" ? t.tonePolite : t.toneFirm}
+            </button>
+          ))}
+        </div>
+        <p className="where-note">{t.toneHelp}</p>
 
         {error && (
           <div className="notice notice-high" role="alert">

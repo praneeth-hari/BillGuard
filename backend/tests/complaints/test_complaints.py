@@ -197,7 +197,11 @@ def test_complaint_en_hi_te_contain_overcharge_and_exclude_review_accusation(
 
         # Exact overcharge facts present with consistent ₹ formatting (no "Rs.")
         assert "Dolo 650mg" in body
-        assert "Charged above MRP" in body
+        if lang == "en":
+            assert "Charged above MRP" in body
+        else:
+            # Evidence text follows the draft language, so the English phrase is not reused.
+            assert "Charged above MRP" not in body
         assert "₹45.00" in body
         assert "₹30.00" in body
         assert "₹15.00" in body
@@ -349,3 +353,21 @@ def test_english_llm_polish_accepts_valid_rephrase_and_rejects_bad_edits() -> No
         )
         == template_body
     )
+
+
+def test_complaint_api_accepts_firm_tone_and_rejects_unknown_tone(db_session: Session) -> None:
+    bill = _seed_done_bill(db_session, with_overcharge=True)
+    client = TestClient(app)
+
+    polite = client.post(f"/bills/{bill.id}/complaint", json={"language": "en"}).json()["body"]
+    firm_resp = client.post(
+        f"/bills/{bill.id}/complaint", json={"language": "en", "tone": "firm"}
+    )
+    assert firm_resp.status_code == 200
+    firm = firm_resp.json()["body"]
+    assert firm != polite
+    assert "District Consumer Commission" in firm
+    assert "₹45.00" in firm
+
+    bad = client.post(f"/bills/{bill.id}/complaint", json={"language": "en", "tone": "angry"})
+    assert bad.status_code == 422

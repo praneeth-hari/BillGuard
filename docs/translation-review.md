@@ -181,3 +181,9 @@ Status: Pending native-speaker review.
 - **Frontend (`frontend/src/i18n/{hi,te}.ts`):** `checkExpiry`, `where*` (7 keys, the "Where to send it" section), `accuracy*` (20 keys, the accuracy page) and `listen*` (3 keys).
 - **Backend (`backend/app/display_i18n.py`):** the `expiry` check label and the `ref_expiry`, `expiry_expired_summary`, `expiry_near_summary` and `expiry_fallback_summary` strings.
 - Please check especially: "Drugs Control department" (राज्य औषधि नियंत्रण विभाग / డ్రగ్స్ కంట్రోల్ విభాగం), "District Consumer Commission" (जिला उपभोक्ता आयोग / జిల్లా వినియోగదారుల కమిషన్), and the phrase for "recall" on the accuracy page.
+
+## Added 2 December 2026, second batch (machine-translated, pending native review)
+
+- **Frontend (`frontend/src/i18n/{hi,te}.ts`):** `tone*` (4 keys, the polite/firm letter option), `explain*` (the "What does this mean?" notes, 15 keys) and `ask*` (the "Ask about your bill" questions and answers, 20 keys).
+- **Backend (`backend/app/complaints/templates.py`):** the firm-tone request and escalation sentences in Hindi and Telugu.
+- Please check especially: the firm-tone escalation sentence naming the District Consumer Commission, and that the firm request reads as firm but not rude.

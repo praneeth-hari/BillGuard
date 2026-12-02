@@ -30,6 +30,7 @@ class ComplaintContext:
     total_possible_overcharge: Decimal | None
     overcharge_items: list[OverchargeEntry]
     unverified_items: list[str]
+    tone: str = "polite"
 
 
 def _fmt_rs(value: Decimal | None) -> str | None:
@@ -168,8 +169,13 @@ def _render_en(ctx: ComplaintContext) -> str:
         lines.extend(
             [
                 "",
-                ("Kindly review these items and process an appropriate correction or refund if "
-                "confirmed."),
+                (
+                    "I request that these items be corrected, the excess amount refunded, "
+                    "and a written reply be sent to me."
+                    if ctx.tone == "firm"
+                    else "Kindly review these items and process an appropriate correction or refund "
+                    "if confirmed."
+                ),
             ]
         )
 
@@ -186,8 +192,13 @@ def _render_en(ctx: ComplaintContext) -> str:
     lines.extend(
         [
             "",
-            ("If this matter is not resolved, I may seek assistance through the NPPA consumer "
-            "helpline or Pharma Jan Samadhan."),
+            (
+                "If this is not resolved, I will take the matter to the NPPA consumer helpline, "
+                "the Pharma Jan Samadhan portal and the District Consumer Commission."
+                if ctx.tone == "firm" and ctx.overcharge_items
+                else "If this matter is not resolved, I may seek assistance through the NPPA "
+                "consumer helpline or Pharma Jan Samadhan."
+            ),
             "",
             "Thank you for your time and assistance.",
             "",
@@ -257,7 +268,12 @@ def _render_hi(ctx: ComplaintContext) -> str:
         lines.extend(
             [
                 "",
-                "कृपया इन मदों की जांच कर आवश्यक सुधार या रिफंड करने की कृपा करें।",
+                (
+                    "मैं अनुरोध करता/करती हूँ कि इन मदों में सुधार कर अतिरिक्त राशि वापस की जाए "
+                    "और मुझे लिखित उत्तर दिया जाए।"
+                    if ctx.tone == "firm"
+                    else "कृपया इन मदों की जांच कर आवश्यक सुधार या रिफंड करने की कृपा करें।"
+                ),
             ]
         )
 
@@ -274,8 +290,13 @@ def _render_hi(ctx: ComplaintContext) -> str:
     lines.extend(
         [
             "",
-            ("यदि इस विषय का समाधान नहीं होता है, तो मैं NPPA उपभोक्ता हेल्पलाइन या Pharma Jan "
-            "Samadhan के माध्यम से सहायता ले सकता/सकती हूँ।"),
+            (
+                "यदि इसका समाधान नहीं होता है, तो मैं यह मामला NPPA उपभोक्ता हेल्पलाइन, "
+                "Pharma Jan Samadhan पोर्टल और जिला उपभोक्ता आयोग के समक्ष ले जाऊंगा/जाऊंगी।"
+                if ctx.tone == "firm" and ctx.overcharge_items
+                else "यदि इस विषय का समाधान नहीं होता है, तो मैं NPPA उपभोक्ता हेल्पलाइन या "
+                "Pharma Jan Samadhan के माध्यम से सहायता ले सकता/सकती हूँ।"
+            ),
             "",
             "आपके सहयोग के लिए धन्यवाद।",
             "",
@@ -345,8 +366,13 @@ def _render_te(ctx: ComplaintContext) -> str:
         lines.extend(
             [
                 "",
-                ("దయచేసి ఈ అంశాలను పరిశీలించి తగిన సవరణ లేదా రిఫండ్ చేయగలరని వినయపూర్వకంగా "
-                "కోరుతున్నాను."),
+                (
+                    "ఈ అంశాలను సరిచేసి, అదనంగా వసూలు చేసిన మొత్తాన్ని తిరిగి చెల్లించాలని, "
+                    "మరియు నాకు లిఖితపూర్వక సమాధానం ఇవ్వాలని కోరుతున్నాను."
+                    if ctx.tone == "firm"
+                    else "దయచేసి ఈ అంశాలను పరిశీలించి తగిన సవరణ లేదా రిఫండ్ చేయగలరని "
+                    "వినయపూర్వకంగా కోరుతున్నాను."
+                ),
             ]
         )
 
@@ -363,8 +389,14 @@ def _render_te(ctx: ComplaintContext) -> str:
     lines.extend(
         [
             "",
-            ("ఈ సమస్య పరిష్కారం కాకపోతే, నేను NPPA వినియోగదారుల హెల్ప్‌లైన్ లేదా Pharma Jan "
-            "Samadhan ద్వారా సహాయం తీసుకోవలసి ఉంటుంది."),
+            (
+                "ఈ సమస్య పరిష్కారం కాకపోతే, నేను ఈ విషయాన్ని NPPA వినియోగదారుల హెల్ప్‌లైన్, "
+                "Pharma Jan Samadhan పోర్టల్ మరియు జిల్లా వినియోగదారుల కమిషన్ వద్దకు "
+                "తీసుకెళ్తాను."
+                if ctx.tone == "firm" and ctx.overcharge_items
+                else "ఈ సమస్య పరిష్కారం కాకపోతే, నేను NPPA వినియోగదారుల హెల్ప్‌లైన్ లేదా Pharma Jan "
+                "Samadhan ద్వారా సహాయం తీసుకోవలసి ఉంటుంది."
+            ),
             "",
             "మీ సహకారానికి ధన్యవాదాలు.",
             "",

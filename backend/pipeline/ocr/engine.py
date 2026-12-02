@@ -47,6 +47,14 @@ _OCR_INIT_LOCK = threading.Lock()
 _ocr_instance: RapidOCR | None = None
 
 
+def _det_limit_side_len() -> int:
+    """Detector input size; OCR_DET_LIMIT_SIDE_LEN lowers it on small hosts."""
+    raw = os.environ.get("OCR_DET_LIMIT_SIDE_LEN", "").strip()
+    if raw.isdigit() and 256 <= int(raw) <= 1280:
+        return int(raw)
+    return 960
+
+
 def _get_ocr() -> RapidOCR:
     global _ocr_instance
     if _ocr_instance is None:
@@ -56,7 +64,7 @@ def _get_ocr() -> RapidOCR:
                     intra_op_num_threads=1,
                     inter_op_num_threads=1,
                     rec_batch_num=1,
-                    det_limit_side_len=960,
+                    det_limit_side_len=_det_limit_side_len(),
                 )
     return _ocr_instance
 
@@ -67,7 +75,18 @@ def _reset_ocr() -> None:
         _ocr_instance = None
 
 
-def _call_ocr_with_retry(arr: np.ndarray) -> Any:
+def _tile_pixels() -> int:
+    """Max pixels per OCR strip; OCR_TILE_PIXELS caps detector memory on small hosts (0 = off)."""
+    raw = os.environ.get("OCR_TILE_PIXELS", "").strip()
+    if raw.isdigit() and int(raw) >= 400_000:
+        return int(raw)
+    return 0
+
+
+_TILE_OVERLAP_PX = 100
+
+
+def _ocr_single(arr: np.ndarray) -> Any:
     try:
         raw, _ = _get_ocr()(arr)
         return raw
@@ -76,6 +95,39 @@ def _call_ocr_with_retry(arr: np.ndarray) -> Any:
         gc.collect()
         raw, _ = _get_ocr()(arr)
         return raw
+
+
+def _call_ocr_with_retry(arr: np.ndarray) -> Any:
+    """Run OCR, in overlapping horizontal strips when OCR_TILE_PIXELS is set.
+
+    Strips keep the full resolution (so accuracy is unchanged) but bound the detector's
+    peak memory. A box belongs to the strip that contains its vertical centre, so boxes
+    near a strip edge are never duplicated or cut.
+    """
+    height, width = arr.shape[:2]
+    tile_px = _tile_pixels()
+    if not tile_px or height * width <= tile_px:
+        return _ocr_single(arr)
+
+    n_strips = -(-(height * width) // tile_px)
+    step = height / n_strips
+    merged: list[Any] = []
+    for i in range(n_strips):
+        own_top = i * step
+        own_bottom = height if i == n_strips - 1 else (i + 1) * step
+        top = max(0, int(own_top - _TILE_OVERLAP_PX))
+        bottom = min(height, int(own_bottom + _TILE_OVERLAP_PX))
+        strip = np.ascontiguousarray(arr[top:bottom])
+        raw = _ocr_single(strip)
+        del strip
+        for entry in raw or []:
+            ys = [float(pt[1]) + top for pt in entry[0]]
+            centre = (min(ys) + max(ys)) / 2.0
+            if own_top <= centre < own_bottom or (i == n_strips - 1 and centre >= own_top):
+                shifted = [[float(pt[0]), float(pt[1]) + top] for pt in entry[0]]
+                merged.append([shifted, entry[1], entry[2]])
+        gc.collect()
+    return merged
 
 
 def warmup_ocr() -> None:
@@ -175,18 +227,45 @@ PreprocessMode = Literal["off", "upscale", "autocontrast", "adaptive"]
 MAX_IMAGE_LONG_SIDE = 2400
 
 
-def _cap_longest_side(img: Image.Image, max_side: int = MAX_IMAGE_LONG_SIDE) -> Image.Image:
+def _max_image_long_side() -> int:
+    """Longest image side sent to OCR; OCR_MAX_IMAGE_SIDE lowers it on small hosts."""
+    raw = os.environ.get("OCR_MAX_IMAGE_SIDE", "").strip()
+    if raw.isdigit() and int(raw) >= 800:
+        return int(raw)
+    return MAX_IMAGE_LONG_SIDE
+
+
+def _max_image_pixels() -> int:
+    """Pixel budget for the OCR input; OCR_MAX_PIXELS bounds peak memory on small hosts."""
+    raw = os.environ.get("OCR_MAX_PIXELS", "").strip()
+    if raw.isdigit() and int(raw) >= 500_000:
+        return int(raw)
+    return 0
+
+
+def _cap_longest_side(img: Image.Image, max_side: int | None = None) -> Image.Image:
+    if max_side is None:
+        max_side = _max_image_long_side()
     w, h = img.size
     if max(w, h) > max_side:
         capped = img.copy()
         capped.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
-        return capped
+        img = capped
+        w, h = img.size
+    max_pixels = _max_image_pixels()
+    if max_pixels and w * h > max_pixels:
+        scale = (max_pixels / float(w * h)) ** 0.5
+        img = img.resize(
+            (max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.LANCZOS
+        )
     return img
 
 
 def upscale_image(img: Image.Image) -> Image.Image:
     """Upscale image 2x (Lanczos) if shorter side < 1500px, capped at 2000px longest side."""
     w, h = img.size
+    if os.environ.get("OCR_UPSCALE", "true").strip().lower() in {"0", "false", "no"}:
+        return _cap_longest_side(img)
     if min(w, h) < 1500:
         img = img.resize((w * 2, h * 2), Image.Resampling.LANCZOS)
     return _cap_longest_side(img)

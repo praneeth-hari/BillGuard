@@ -251,3 +251,54 @@ def test_ocr_concurrent_first_calls_initialize_once_and_retry(monkeypatch) -> No
     assert init_count == 2
     assert call_count == 4
     engine._reset_ocr()
+
+
+def test_tiled_ocr_returns_each_box_once_in_absolute_coordinates(monkeypatch) -> None:
+    import numpy as np
+
+    from pipeline.ocr import engine
+
+    height, width = 1200, 1000
+    arr = np.zeros((height, width, 3), dtype=np.int32)
+    arr[:, 0, 0] = np.arange(height)  # lets the fake OCR know each strip's absolute offset
+    truth_centres = list(range(50, height, 100))
+
+    def fake_ocr(strip: np.ndarray):
+        top = int(strip[0, 0, 0])
+        rows = strip.shape[0]
+        out = []
+        for centre in truth_centres:
+            local = centre - top
+            if 0 <= local < rows:
+                out.append(
+                    [
+                        [[0, local - 10], [50, local - 10], [50, local + 10], [0, local + 10]],
+                        f"row{centre}",
+                        0.99,
+                    ]
+                )
+        return out
+
+    monkeypatch.setattr(engine, "_ocr_single", fake_ocr)
+    monkeypatch.setenv("OCR_TILE_PIXELS", "400000")
+
+    merged = engine._call_ocr_with_retry(arr)
+
+    assert sorted(entry[1] for entry in merged) == sorted(f"row{c}" for c in truth_centres)
+    for bbox, text, _conf in merged:
+        centre = (bbox[0][1] + bbox[2][1]) / 2.0
+        assert centre == int(text.removeprefix("row"))
+
+
+def test_tiling_is_off_by_default(monkeypatch) -> None:
+    import numpy as np
+
+    from pipeline.ocr import engine
+
+    calls: list[int] = []
+    monkeypatch.setattr(engine, "_ocr_single", lambda a: calls.append(a.shape[0]) or [])
+    monkeypatch.delenv("OCR_TILE_PIXELS", raising=False)
+
+    engine._call_ocr_with_retry(np.zeros((3000, 2000, 3), dtype=np.uint8))
+
+    assert calls == [3000]

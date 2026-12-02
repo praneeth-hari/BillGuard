@@ -8,8 +8,10 @@
 
 ## Live demo
 
-- **Web app:** `<your-render-web-url>` (e.g. `https://billguard-web.onrender.com`)
-- **API health:** `<your-render-api-url>/health` (e.g. `https://billguard-api.onrender.com/health`)
+- **Web app:** <https://billguard-web.onrender.com> (click **Try a sample bill**)
+- **API health:** <https://billguard-api-lbh8.onrender.com/health>
+
+The demo runs on Render's free plan: the API sleeps after 15 minutes idle, so the first request can take 30–60 seconds, and a bill takes about 1–2.5 minutes to read on its 0.1 CPU. Do not upload real patient bills to the public demo.
 
 The public demo runs in **single-container inline mode** (`TASK_RUNNER=inline` with SQLite, see [`render.yaml`](render.yaml) and [`docs/deploy.md`](docs/deploy.md)), whereas [`deploy/docker-compose.yml`](deploy/docker-compose.yml) shows the full multi-service architecture (PostgreSQL, Redis, Celery worker, Celery beat, and Nginx frontend).
 

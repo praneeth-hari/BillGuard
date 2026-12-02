@@ -138,7 +138,7 @@ Evaluated on **108 synthetic bill images** (`full` set: 6 scenarios × 3 image q
 
 Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources). Poor scans remain the hardest to read (`72.1%`).
 
-**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills (measured before the December extraction improvements below, so today's numbers would be a little higher), `ceiling_price` recall rises from 0.000 to 0.722 (13 of 18 planted errors caught), overall recall from 0.486 to 0.667, and precision stays 1.000 with 0 false alarms on clean bills. So the check works; it needs a current reference list, and NPPA has not published a consolidated list since 2020.
+**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills, `ceiling_price` recall rises from 0.000 to 0.889 (16 of 18 planted errors caught), overall recall from 0.528 to 0.750, and precision stays 1.000 with 0 false alarms on clean bills (re-run on 2 December 2026 after the reading improvements). So the check works; it needs a current reference list, and NPPA has not published a consolidated list since 2020.
 
 ## Web app
 

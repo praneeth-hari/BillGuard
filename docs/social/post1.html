@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:627px;background:#f5f7fb;font-family:Segoe UI,Arial,sans-serif;color:#1d2433;padding:44px 56px}
+h1{font-size:44px;color:#2b3a67;letter-spacing:-0.5px}
+p.sub{font-size:22px;color:#5b6272;margin:6px 0 26px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:#fff;border:1px solid #d9dce3;border-radius:12px;padding:18px 20px;height:156px}
+.n{display:inline-block;width:30px;height:30px;border-radius:50%;background:#2b3a67;color:#fff;text-align:center;line-height:30px;font-weight:700;font-size:16px}
+.t{font-size:23px;font-weight:700;margin:8px 0 6px}
+.e{font-size:17px;color:#4a5163;line-height:1.35}
+.foot{margin-top:20px;font-size:19px;color:#2b3a67;font-weight:600}
+</style></head><body>
+<h1>BillGuard: 6 checks on every medical bill</h1>
+<p class="sub">Rules decide what is overcharged. The AI only reads. Every flag shows its evidence.</p>
+<div class="grid">
+<div class="card"><span class="n">1</span><div class="t">Arithmetic</div><div class="e">3 × ₹40 billed as ₹150, but it adds up to ₹120</div></div>
+<div class="card"><span class="n">2</span><div class="t">Price above MRP</div><div class="e">Charged ₹120 for a pack with a printed MRP of ₹90</div></div>
+<div class="card"><span class="n">3</span><div class="t">Ceiling price</div><div class="e">Charged above the government cap set by NPPA</div></div>
+<div class="card"><span class="n">4</span><div class="t">Duplicate charge</div><div class="e">The same medicine billed twice on one bill</div></div>
+<div class="card"><span class="n">5</span><div class="t">Cheaper generic</div><div class="e">A Jan Aushadhi equivalent costs less per unit</div></div>
+<div class="card"><span class="n">6</span><div class="t">Expired pack</div><div class="e">Printed expiry month is before the bill date</div></div>
+</div>
+<div class="foot">Not sure? BillGuard says "couldn't verify" instead of accusing.</div>
+</body></html>

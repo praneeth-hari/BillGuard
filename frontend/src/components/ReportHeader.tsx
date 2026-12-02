@@ -1,5 +1,6 @@
 import { useT } from "../i18n";
 import type { Lang } from "../i18n";
+import { TextSizeToggle } from "./TextSizeToggle";
 
 interface ReportHeaderProps {
   title: string;
@@ -42,6 +43,7 @@ export function ReportHeader({
             </button>
           ))}
         </div>
+        <TextSizeToggle />
         {(checkedDate || (itemsCount !== undefined && itemsCount !== null)) && (
           <div className="report-header-right">
             {checkedDate && (

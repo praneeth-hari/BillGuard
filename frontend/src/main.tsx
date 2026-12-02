@@ -7,6 +7,9 @@ import "./tokens.css";
 import "./styles.css";
 import { App } from "./App";
 import { I18nProvider } from "./i18n";
+import { applyTextSize, readTextSize } from "./lib/textSize";
+
+applyTextSize(readTextSize());
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

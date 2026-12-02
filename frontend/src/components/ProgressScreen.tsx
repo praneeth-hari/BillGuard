@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useT } from "../i18n";
 import type { BillStatus } from "../types";
 import { ReportHeader } from "./ReportHeader";
+import { ScoreRing } from "./ScoreRing";
 
 interface ProgressScreenProps {
   billId: number;
@@ -67,6 +68,16 @@ export function ProgressScreen({ billId, status, error, onRetry }: ProgressScree
           </div>
         ) : (
           <>
+            <div className="progress-hero">
+              <ScoreRing
+                value={Math.min(currentIdx, stages.length - 1)}
+                total={stages.length - 1}
+                label={t.stageLabel}
+                animate={false}
+              />
+              <p className="progress-wait-note">{t.waitNote}</p>
+            </div>
+
             <div id="progress-heading" className="progress-meta" aria-live="polite">
               <span>
                 {t.stageLabel} <strong>{stages[currentIdx]?.label ?? status}</strong>

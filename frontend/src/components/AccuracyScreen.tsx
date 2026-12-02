@@ -1,6 +1,7 @@
 import accuracy from "../data/accuracy.json";
 import { useT } from "../i18n";
 import { ReportHeader } from "./ReportHeader";
+import { ScoreRing } from "./ScoreRing";
 
 interface AccuracyScreenProps {
   onBack: () => void;
@@ -39,6 +40,24 @@ export function AccuracyScreen({ onBack }: AccuracyScreenProps) {
           </button>
         </div>
         <p>{t.accuracyIntro}</p>
+
+        <div className="hero-card accuracy-hero">
+          <ScoreRing
+            value={accuracy.extraction.correct}
+            total={accuracy.extraction.total}
+            label={t.accuracyReadHeading}
+          />
+          <div className="summary-main">
+            <div className="summary-label">{t.accuracyOverall}</div>
+            <div className="summary-value summary-value-within tabular">
+              {pct(accuracy.extraction.correct, accuracy.extraction.total)}
+            </div>
+            <p className="summary-generic">
+              {t.accuracyFalseAlarms}: {accuracy.safety.clean_bill_false_alarm_bills} /{" "}
+              {accuracy.safety.clean_bills}
+            </p>
+          </div>
+        </div>
 
         <dl className="accuracy-stats">
           <div>

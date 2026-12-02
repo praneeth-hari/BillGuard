@@ -8,6 +8,7 @@ import { CheckExplain } from "./CheckExplain";
 import { RangeBar } from "./RangeBar";
 import { ReadAloud } from "./ReadAloud";
 import { ReportHeader } from "./ReportHeader";
+import { ScoreRing } from "./ScoreRing";
 
 interface ResultsScreenProps {
   bill: BillResult;
@@ -59,6 +60,13 @@ function isStaleFlag(flag: BillFlag): boolean {
     return vc.age_days > vc.max_age_days;
   }
   return false;
+}
+
+function itemRank(itemFlags: BillFlag[]): number {
+  if (itemFlags.some((f) => f.severity === "overcharge")) return 0;
+  if (itemFlags.some((f) => f.severity === "review")) return 1;
+  if (itemFlags.some((f) => f.severity === "couldnt_verify")) return 2;
+  return 3;
 }
 
 function computeGenericSavingTotal(flags: BillFlag[]): number {
@@ -197,6 +205,21 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
     }
   }
 
+  const sortedItems = bill.line_items
+    .map((item, index) => ({ item, index, rank: itemRank(flagsByItem.get(item.id) ?? []) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.item);
+  const withinCount = bill.line_items.filter(
+    (item) => itemRank(flagsByItem.get(item.id) ?? []) === 3,
+  ).length;
+
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  function handleShare() {
+    void navigator
+      .share({ title: t.shareTitle, text: `${t.shareText} ${summaryHeadline}`, url: window.location.origin })
+      .catch(() => undefined);
+  }
+
   const overcharges = bill.flags.filter((f) => f.severity === "overcharge");
   const genericFlags = bill.flags.filter((f) => f.check === "generic_saving");
   const genericSavingTotal = computeGenericSavingTotal(genericFlags);
@@ -280,7 +303,14 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
         itemsCount={bill.line_items.length}
       />
 
-      <section className="report-summary" aria-labelledby="summary-heading">
+      <section className="report-summary hero-card" aria-labelledby="summary-heading">
+        {bill.line_items.length > 0 && (
+          <ScoreRing
+            value={withinCount}
+            total={bill.line_items.length}
+            label={t.ringWithinLabel}
+          />
+        )}
         <div className="summary-main">
           <div id="summary-heading" className="summary-label">
             {t.possibleOvercharge}
@@ -302,6 +332,11 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
             {t.downloadReport}
           </button>
           <ReadAloud text={spokenSummary} />
+          {canShare && (
+            <button type="button" className="btn btn-outline" onClick={handleShare} title={t.shareNote}>
+              {t.shareButton}
+            </button>
+          )}
           <button type="button" className="btn btn-ghost" onClick={onStartOver}>
             {t.checkAnotherBill}
           </button>
@@ -330,7 +365,7 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
                 <td colSpan={4}>{t.noLineItems}</td>
               </tr>
             )}
-            {bill.line_items.map((item) => {
+            {sortedItems.map((item) => {
               const rowKey = `item-${item.id}`;
               const isExpanded = Boolean(expandedRows[rowKey]);
               const itemFlags = flagsByItem.get(item.id) ?? [];

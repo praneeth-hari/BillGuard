@@ -145,6 +145,14 @@ export function UploadScreen({
           </li>
         </ul>
 
+        <ul className="source-chips" aria-label={t.chipsLabel}>
+          {[t.chipNppa, t.chipJan, t.chipMrp].map((chip) => (
+            <li key={chip} className="source-chip">
+              {chip}
+            </li>
+          ))}
+        </ul>
+
         <div
           className={`drop-zone ${isDragging ? "drop-zone-active" : ""}`}
           onDragOver={(e) => {
@@ -251,7 +259,17 @@ export function UploadScreen({
           </div>
         )}
 
-        <p className="privacy-line">{t.privacyLine}</p>
+        <aside className="privacy-card" aria-label={t.privacyCardTitle}>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <rect x="5" y="11" width="14" height="9" rx="2" />
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+          </svg>
+          <div>
+            <strong className="privacy-card-title">{t.privacyCardTitle}</strong>
+            <p className="privacy-card-body">{t.privacyCardBody}</p>
+            <p className="privacy-line">{t.privacyLine}</p>
+          </div>
+        </aside>
 
         {history.length > 0 && (
           <section className="recent-bills" aria-labelledby="recent-bills-heading">
@@ -294,7 +312,20 @@ export function UploadScreen({
                         >
                           {overchargeText}
                         </span>
-                        <span className="recent-bill-expiry">{expiresText}</span>
+                        <span className="recent-bill-expiry">
+                          <svg className="expiry-ring" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" className="expiry-ring-track" />
+                            <circle
+                              cx="12"
+                              cy="12"
+                              r="9"
+                              className="expiry-ring-fill"
+                              strokeDasharray={`${(Math.max(0, Math.min(24, hours)) / 24) * 56.55} 56.55`}
+                              transform="rotate(-90 12 12)"
+                            />
+                          </svg>
+                          {expiresText}
+                        </span>
                       </span>
                     </button>
                   </li>

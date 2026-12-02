@@ -1,33 +1,107 @@
 :root {
-  --color-header: #2b3a67;
+  color-scheme: light;
+
+  --color-header: #232323;
   --color-header-text: #ffffff;
-  --color-ink: #1b2033;
-  --color-ink-soft: #5b6478;
-  --color-rule: #e7eaf0;
-  --color-panel: #f6f7fa;
+  --color-accent: #bfff8a;
+  --color-accent-text: #232323;
+  --color-ink: #1e1e1e;
+  --color-ink-soft: #566052;
+  --color-rule: #d7ddd3;
+  --color-panel: #edf2ea;
   --color-surface: #ffffff;
+  --color-focus: #232323;
+  --color-link: #232323;
 
-  --color-high: #b42318;
-  --color-high-text: #912018;
-  --color-high-bg: #fdecea;
+  --color-high: #b3380f;
+  --color-high-text: #8a2a0b;
+  --color-high-bg: #fdeee6;
 
-  --color-within: #2f6b4f;
-  --color-within-text: #1f4d38;
-  --color-within-bg: #e6f2ec;
+  --color-within: #2f6b2a;
+  --color-within-text: #25521f;
+  --color-within-bg: #e4f4d9;
 
-  --color-grey-text: #3d4557;
-  --color-grey-bg: #eef0f4;
+  --color-grey-text: #3d4439;
+  --color-grey-bg: #eceee9;
 
   --color-warn-text: #7a4b00;
   --color-warn-bg: #fdf4e3;
   --color-warn-border: #d99b26;
 
-  --color-range-track: #e7eaf0;
-  --color-range-allowed: #c9d3e6;
-  --color-range-tick: #2b3a67;
+  --color-range-track: #e3e8df;
+  --color-range-allowed: #bfff8a;
+  --color-range-tick: #232323;
 
-  --radius-report: 6px;
-  --radius-badge: 4px;
+  --radius-report: 20px;
+  --radius-card: 28px;
+  --radius-badge: 999px;
 
   --font-sans: "Anek Latin", "Anek Devanagari", "Anek Telugu", system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-header: #1b1d1a;
+    --color-header-text: #f4f7f1;
+    --color-ink: #eef2ea;
+    --color-ink-soft: #a7b1a1;
+    --color-rule: #343a31;
+    --color-panel: #111310;
+    --color-surface: #1b1d1a;
+    --color-focus: #bfff8a;
+    --color-link: #bfff8a;
+
+    --color-high: #ff9a6e;
+    --color-high-text: #ffc3a6;
+    --color-high-bg: #3a2218;
+
+    --color-within: #bfff8a;
+    --color-within-text: #d6ffb3;
+    --color-within-bg: #243319;
+
+    --color-grey-text: #c9d0c4;
+    --color-grey-bg: #262a24;
+
+    --color-warn-text: #f3d08a;
+    --color-warn-bg: #33290f;
+    --color-warn-border: #a9781c;
+
+    --color-range-track: #2b3028;
+    --color-range-allowed: #4d7a2a;
+    --color-range-tick: #f4f7f1;
+  }
+}
+
+/* Bigger-text option (set from the header; remembered on this device). */
+html[data-text-size="large"] {
+  font-size: 118.75%;
+}
+
+/* Paper is always plain black on white, whatever the screen theme. */
+@media print {
+  :root {
+    color-scheme: light;
+
+    --color-header: #000000;
+    --color-header-text: #000000;
+    --color-ink: #000000;
+    --color-ink-soft: #333333;
+    --color-rule: #999999;
+    --color-panel: #ffffff;
+    --color-surface: #ffffff;
+    --color-high: #000000;
+    --color-high-text: #000000;
+    --color-high-bg: #ffffff;
+    --color-within: #000000;
+    --color-within-text: #000000;
+    --color-within-bg: #ffffff;
+    --color-grey-text: #000000;
+    --color-grey-bg: #ffffff;
+    --color-warn-text: #000000;
+    --color-warn-bg: #ffffff;
+    --color-range-allowed: #cccccc;
+    --color-range-tick: #000000;
+  }
 }

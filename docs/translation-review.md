@@ -187,3 +187,8 @@ Status: Pending native-speaker review.
 - **Frontend (`frontend/src/i18n/{hi,te}.ts`):** `tone*` (4 keys, the polite/firm letter option), `explain*` (the "What does this mean?" notes, 15 keys) and `ask*` (the "Ask about your bill" questions and answers, 20 keys).
 - **Backend (`backend/app/complaints/templates.py`):** the firm-tone request and escalation sentences in Hindi and Telugu.
 - Please check especially: the firm-tone escalation sentence naming the District Consumer Commission, and that the firm request reads as firm but not rude.
+
+## Added 2 December 2026, redesign strings (machine-translated, pending native review)
+
+- **Frontend (`frontend/src/i18n/{hi,te}.ts`):** `textSize*`, `ringWithinLabel`, `ringOf`, `share*`, `chip*`, `privacyCard*`, `hoursLeftShort` and `waitNote`.
+- Please check especially: `ringWithinLabel` (it sits under the "2 / 3" number in the ring) and `waitNote`.

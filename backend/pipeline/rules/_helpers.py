@@ -33,8 +33,15 @@ def build_evidence(
 
 
 def check_ocr_confidence(check: str, item: LineItem) -> Flag | None:
-    """Return a couldnt_verify flag if OCR confidence is below threshold."""
-    if item.ocr_confidence < OCR_CONFIDENCE_THRESHOLD:
+    """Return a couldnt_verify flag if OCR confidence is below threshold.
+
+    Every price check compares money values, so the number columns' confidence counts too:
+    a rate OCR could not read well (or had to be recomputed) is never used to accuse.
+    """
+    confidence = item.ocr_confidence
+    if item.number_confidence is not None:
+        confidence = min(confidence, item.number_confidence)
+    if confidence < OCR_CONFIDENCE_THRESHOLD:
         return Flag(
             check=check,
             severity="couldnt_verify",
@@ -44,13 +51,13 @@ def check_ocr_confidence(check: str, item: LineItem) -> Flag | None:
                 bill_line_text=item.raw_text,
                 rule=check,
                 values_compared={
-                    "ocr_confidence": item.ocr_confidence,
+                    "ocr_confidence": confidence,
                     "threshold": OCR_CONFIDENCE_THRESHOLD,
                 },
                 formula="ocr_confidence < OCR_CONFIDENCE_THRESHOLD",
             ),
             message=(
-                f"Line {item.line_no}: OCR confidence {item.ocr_confidence:.2f} "
+                f"Line {item.line_no}: OCR confidence {confidence:.2f} "
                 f"is below {OCR_CONFIDENCE_THRESHOLD:.2f}; could not verify."
             ),
         )

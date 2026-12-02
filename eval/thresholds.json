@@ -2,13 +2,13 @@
   "_comments": {
     "max_clean_bill_false_alarm_bills": "Clean bills (no planted errors) must have 0 false-alarm bills so BillGuard never falsely accuses a fair pharmacy/hospital bill.",
     "min_overall_overcharge_precision": "At least 95% of emitted overcharge flags must be true positives (review and couldnt_verify are excluded from accusations).",
-    "min_extraction_accuracy": "Verified in Linux python:3.11-slim CI container (123/171 = 71.9%, identical to Windows) minus 3 percentage points (68.9%), preventing OCR/extraction regressions.",
-    "min_overall_overcharge_recall": "Current CI overcharge recall baseline (0.500) minus 0.05 (0.450), preventing silent recall regressions.",
+    "min_extraction_accuracy": "CI-set extraction 153/171 (89.5%) after the December reading improvements, minus 3 percentage points (86.0%), preventing OCR/extraction regressions.",
+    "min_overall_overcharge_recall": "CI-set overcharge recall baseline (0.556) minus about 0.05 (0.50), preventing silent recall regressions.",
     "min_bills_evaluated": "Require at least all 54 CI bills to be evaluated so a partial run cannot pass the gate."
   },
   "max_clean_bill_false_alarm_bills": 0,
   "min_overall_overcharge_precision": 0.95,
-  "min_extraction_accuracy": 0.689,
-  "min_overall_overcharge_recall": 0.45,
+  "min_extraction_accuracy": 0.86,
+  "min_overall_overcharge_recall": 0.5,
   "min_bills_evaluated": 54
 }

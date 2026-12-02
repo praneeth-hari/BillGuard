@@ -5,19 +5,32 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
+from rapidfuzz import fuzz
+
 from data.common import parse_money
 from pipeline.ocr.engine import OcrRow
 
 _DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2}|\d{2}[-/]\d{2}[-/]\d{4})\b")
 _EXPIRY_RE = re.compile(r"^(\d{2}/\d{2,4})$")
 _GLUED_EXPIRY_QTY_RE = re.compile(r"^(\d{2}/\d{4})(\d+)$")
-_GLUED_BATCH_EXPIRY_RE = re.compile(r"^([A-Za-z]\d{4,8})(\d{2}/\d{4})$")
+_GLUED_BATCH_EXPIRY_RE = re.compile(r"^([A-Za-z]\d{4,8})[.,]?(\d{2}/\d{4})$")
+# A name that swallowed its batch and expiry: "SugarFreB4206112/2027" (batch letter may be
+# misread as a digit, e.g. "84208112/2027").
+_GLUED_NAME_BATCH_EXPIRY_RE = re.compile(r"^(.*?[A-Za-z)])([A-Za-z]\d{4,7})[.,]?(\d{2}/\d{4})$")
+_GLUED_DIGIT_BATCH_EXPIRY_RE = re.compile(r"^(\d{5,7})[.,]?(\d{2}/\d{4})$")
+# Two decimals fused by OCR: "268.80.537.60" -> "268.80" and "537.60".
+_FUSED_DECIMALS_RE = re.compile(r"^(\d+\.\d{2})[.,](\d+\.\d{2})$")
+# Rate and amount printed with no gap: "1500.001500.00" (only used when a qty token precedes).
+_RUN_TOGETHER_DECIMALS_RE = re.compile(r"^(\d+\.\d{2})(\d+\.\d{2})$")
+# An expiry with one stray leading digit, e.g. "312/2027"; only fixed when "31" is not a month.
+_STRAY_DIGIT_EXPIRY_RE = re.compile(r"^\d(\d{2}/\d{4})$")
 _GLUED_NAME_BATCH_RE = re.compile(r"^(.+?)([A-Z]\d{4,8})$")
 _GST_PCT_RE = re.compile(r"g[s5][ty]\s*\(?\s*(\d+(?:\.\d+)?)\s*%", re.IGNORECASE)
 _NUM_CLEAN_TRANS = str.maketrans({"O": "0", "o": "0", "l": "1", "I": "1", "S": "5", "s": "5"})
 _NUM_TOKEN_RE = re.compile(r"^(?:rs\.?|₹)?\s*[\d,OolISs]+(?:\.[\dOolISs]+)?$", re.IGNORECASE)
 
-_HEADER_KEYWORDS = ("qty", "rate", "price", "amount", "item", "description")
+_HEADER_KEYWORDS = ("qty", "rate", "price", "amount", "item", "description", "batch")
+_HEADER_FUZZY_MIN = 66.0
 _FOOTER_RE = re.compile(
     r"(?:\bsub\s*total\b|\bgrand\s*total\b|\bnet\s*total\b|\bdiscount\b|\bg[s5][ty]\b|^total\b)",
     re.IGNORECASE,
@@ -87,8 +100,13 @@ def _parse_bill_date(text: str) -> date | None:
 
 
 def _is_header_row(text: str) -> bool:
+    """A header row names at least three columns; one-letter OCR slips ("tem", "aty") count."""
     lowered = text.lower()
-    hits = sum(1 for kw in _HEADER_KEYWORDS if kw in lowered)
+    words = [w for w in re.split(r"[^a-z]+", lowered) if len(w) >= 3]
+    hits = 0
+    for kw in _HEADER_KEYWORDS:
+        if kw in lowered or any(fuzz.ratio(kw, w) >= _HEADER_FUZZY_MIN for w in words):
+            hits += 1
     return hits >= 3
 
 
@@ -166,9 +184,41 @@ def parse_footer(rows: list[OcrRow]) -> ExtractedFooter:
     )
 
 
+def _join_broken_decimals(tokens: list[str]) -> list[str]:
+    """Join "215." + "46" (a space inside a decimal) back into "215.46"."""
+    out: list[str] = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if re.fullmatch(r"\d+\.", tok) and i + 1 < len(tokens) and re.fullmatch(r"\d{2}", tokens[i + 1]):
+            out.append(tok + tokens[i + 1])
+            i += 2
+            continue
+        out.append(tok)
+        i += 1
+    return out
+
+
 def _split_glued_tokens(tokens: list[str]) -> list[str]:
     out: list[str] = []
-    for tok in tokens:
+    for tok in _join_broken_decimals(tokens):
+        m_stray = _STRAY_DIGIT_EXPIRY_RE.match(tok)
+        if m_stray and int(tok[:2]) > 12:
+            out.append(m_stray.group(1))
+            continue
+        m_fused = _FUSED_DECIMALS_RE.match(tok)
+        if m_fused:
+            out.append(m_fused.group(1))
+            out.append(m_fused.group(2))
+            continue
+        m_name = _GLUED_NAME_BATCH_EXPIRY_RE.match(tok)
+        if m_name:
+            out.extend(m_name.groups())
+            continue
+        m_digits = _GLUED_DIGIT_BATCH_EXPIRY_RE.match(tok)
+        if m_digits:
+            out.extend(m_digits.groups())
+            continue
         m_exp = _GLUED_EXPIRY_QTY_RE.match(tok)
         if m_exp:
             out.append(m_exp.group(1))
@@ -221,7 +271,51 @@ def _tokens_with_confidence(row: OcrRow) -> list[tuple[str, float]]:
     for box in row.boxes:
         for sub in _split_glued_tokens(box.text.split()):
             pairs.append((sub, float(box.confidence)))
-    return pairs
+    return _split_run_together_decimals(_join_broken_decimal_pairs(pairs))
+
+
+def _join_broken_decimal_pairs(pairs: list[tuple[str, float]]) -> list[tuple[str, float]]:
+    """Join "215." and "46" that OCR put in separate boxes (keeps the lower confidence)."""
+    out: list[tuple[str, float]] = []
+    i = 0
+    while i < len(pairs):
+        tok, conf = pairs[i]
+        if (
+            re.fullmatch(r"\d+\.", tok)
+            and i + 1 < len(pairs)
+            and re.fullmatch(r"\d{2}", pairs[i + 1][0])
+        ):
+            out.append((tok + pairs[i + 1][0], min(conf, pairs[i + 1][1])))
+            i += 2
+            continue
+        out.append((tok, conf))
+        i += 1
+    return out
+
+
+def _split_run_together_decimals(pairs: list[tuple[str, float]]) -> list[tuple[str, float]]:
+    """Split "1500.001500.00" into rate and amount when a qty token sits right before it."""
+    out: list[tuple[str, float]] = []
+    for tok, conf in pairs:
+        m_run = _RUN_TOGETHER_DECIMALS_RE.match(tok)
+        if m_run and out and re.fullmatch(r"\d{1,3}", out[-1][0]):
+            out.append((m_run.group(1), conf))
+            out.append((m_run.group(2), conf))
+        else:
+            out.append((tok, conf))
+    return out
+
+
+def _split_glued_qty_rate(token: str, amount: Decimal | None) -> tuple[Decimal, Decimal] | None:
+    """Split a token like "3116.10" into qty 3 and rate 116.10 if that reproduces the amount."""
+    if amount is None or not re.fullmatch(r"\d{4,8}\.\d{2}", token):
+        return None
+    for cut in (1, 2):
+        qty = Decimal(token[:cut])
+        rate = Decimal(token[cut:])
+        if qty > 0 and rate > 0 and qty * rate == amount:
+            return qty, rate
+    return None
 
 
 def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
@@ -233,6 +327,11 @@ def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
     t_qty = parse_ocr_number(tokens[-3])
     t_rate = parse_ocr_number(tokens[-2])
     t_amt = parse_ocr_number(tokens[-1])
+    glued = _split_glued_qty_rate(tokens[-2], t_amt)
+    if t_qty is None and glued is not None:
+        # "3116.10 348.30" is really qty 3, rate 116.10 (only when 3 x 116.10 == 348.30).
+        tokens = [*tokens[:-2], str(glued[0]), str(glued[1]), tokens[-1]]
+        t_qty, t_rate = glued
     num_conf = min(token_pairs[-3][1], token_pairs[-2][1], token_pairs[-1][1])
 
     recovered = _recover_three_numbers(t_qty, t_rate, t_amt)
@@ -270,6 +369,17 @@ def _parse_table_row(row: OcrRow, line_no: int) -> ExtractedLine | None:
         if m_nb:
             left_tokens[-1] = m_nb.group(1)
             batch = m_nb.group(2)
+
+    if split_numeric_after_expiry:
+        # The name ran into the batch/expiry columns ("Syrup B42122 12/2027 3"): keep only the
+        # words before the first expiry and drop a batch code left hanging at the end.
+        cut = next(i for i, tok in enumerate(left_tokens) if _EXPIRY_RE.match(tok))
+        left_tokens = left_tokens[:cut]
+        if len(left_tokens) >= 2 and re.match(r"^[A-Za-z0-9-]{3,14}$", left_tokens[-1]) and any(
+            ch.isdigit() for ch in left_tokens[-1]
+        ):
+            batch = batch or left_tokens[-1]
+            left_tokens = left_tokens[:-1]
 
     name = " ".join(left_tokens).strip()
     if not name:

@@ -111,32 +111,34 @@ All money is `Decimal`, rounded half-up to 2 places. The total possible overchar
 
 ## Results so far
 
+**Reading improvements (2 December 2026):** lines read correctly rose from 70.5% to 87.2% on the 108-bill set (poor scans 42.6% to 72.1%), and overall recall from 0.486 to 0.528, with precision still 1.000. The gains came from repairing common OCR slips with fixed rules (a header with a misread letter, a name that swallowed its batch and expiry, decimals fused or split by a space, a quantity glued to the rate when quantity x rate reproduces the amount) and from matching names whose spaces were lost. Every price check now also treats a poorly read number column as "couldn't verify". Tried and rejected: a trained drug-name matcher (the matcher already resolved 99.7% of readable names, with no wrong matches), a learned layout classifier (the remaining misses are missing or misread cells), and image clean-up before OCR (removing speckle also removed decimal points and sharpening corrupted digits, so poor scans read worse: 78 and 76 of 122 lines against 88).
+
 Evaluated on **108 synthetic bill images** (`full` set: 6 scenarios × 3 image qualities × 6 seeds, including 10-line clean bills and mixed pharmacy + hospital-service bills) from [`eval/generator`](eval/generator), with `autocontrast` preprocessing on and the LLM fallback off. Full report: [`eval/results/latest.md`](eval/results/latest.md).
 
 | Image quality | Lines read correctly |
 |---|---:|
-| Clean | 106 / 122 (86.9%) |
-| Phone photo | 100 / 122 (82.0%) |
-| Poor scan | 52 / 122 (42.6%) |
-| **Overall** | **258 / 366 (70.5%)** |
+| Clean | 118 / 122 (96.7%) |
+| Phone photo | 113 / 122 (92.6%) |
+| Poor scan | 88 / 122 (72.1%) |
+| **Overall** | **319 / 366 (87.2%)** |
 
 | Check (overcharge flags) | Planted | Precision | Recall | Review | Couldn't verify |
 |---|---:|---:|---:|---:|---:|
-| `above_mrp` | 18 | 1.000 | 0.611 | 3 | 3 |
+| `above_mrp` | 18 | 1.000 | 0.778 | 1 | 3 |
 | `arithmetic` | 36 | 1.000 | 0.667 | 0 | 4 |
-| `ceiling_price` | 18 | 1.000 | 0.000 | 13 | 4 |
-| **Overall** | **72** | **1.000** | **0.486** | **16** | **11** |
+| `ceiling_price` | 18 | 1.000 | 0.000 | 16 | 2 |
+| **Overall** | **72** | **1.000** | **0.528** | **17** | **9** |
 
 | Safety metric | Result |
 |---|---:|
 | False alarms on clean bills | **0 / 9 (0.0%)** |
-| Overall false alarms | **0 / 50 (0.0%)** |
-| Average time per bill | 4.21 s |
-| Backend / Frontend unit / Browser end-to-end tests | 101 / 24 / 3 passing |
+| Overall false alarms | **0 / 54 (0.0%)** |
+| Average time per bill | about 4 s (3.8 s on the 54-bill CI set) |
+| Backend / Frontend unit / Browser end-to-end tests | 140 / 43 / 3 passing |
 
-Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources). Poor scans remain harder to read (`42.6%`).
+Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources). Poor scans remain the hardest to read (`72.1%`).
 
-**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills, `ceiling_price` recall rises from 0.000 to 0.722 (13 of 18 planted errors caught), overall recall from 0.486 to 0.667, and precision stays 1.000 with 0 false alarms on clean bills. So the check works; it needs a current reference list, and NPPA has not published a consolidated list since 2020.
+**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills (measured before the December extraction improvements below, so today's numbers would be a little higher), `ceiling_price` recall rises from 0.000 to 0.722 (13 of 18 planted errors caught), overall recall from 0.486 to 0.667, and precision stays 1.000 with 0 false alarms on clean bills. So the check works; it needs a current reference list, and NPPA has not published a consolidated list since 2020.
 
 ## Web app
 

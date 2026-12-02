@@ -113,3 +113,17 @@ def test_above_mrp_fuzzy_match_below_095_returns_review() -> None:
     assert len(flags) == 1
     assert flags[0].severity == "review"
     assert flags[0].amount is None
+
+
+def test_above_mrp_does_not_accuse_when_the_rate_was_not_read_reliably() -> None:
+    """A rate recomputed from other columns (number confidence 0) must be couldnt_verify."""
+    from dataclasses import replace
+
+    item = replace(
+        _make_item(unit_price=Decimal("30.00"), mrp=Decimal("25.00"), qty=Decimal(3)),
+        number_confidence=0.0,
+    )
+    flags = check_above_mrp(BillContext(bill_total=None, gst_rate=Decimal("0.12"), items=[item]))
+
+    assert [f.severity for f in flags] == ["couldnt_verify"]
+    assert flags[0].amount is None

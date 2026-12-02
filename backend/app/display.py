@@ -47,6 +47,10 @@ VALUES_COMPARED_LABELS: dict[str, str] = {
     "first_line_no": "First line no.",
     "duplicate_line_no": "Duplicate line no.",
     "item_date": "Item date",
+    "expiry": "Expiry (month end)",
+    "bill_date": "Bill date",
+    "days_left": "Days left",
+    "near_expiry_days": "Near-expiry window (days)",
     "batch": "Batch",
     "first_batch": "First batch",
     "item_key": "Item key",
@@ -343,6 +347,28 @@ def build_flag_display(
             "summary": summary,
             "reference": s["ref_same_bill"],
             "calculation": s["not_calculated_review"],
+            "amount_text": s["not_counted"],
+            "stale": stale,
+            "values_compared": compared_entries,
+        }
+
+    if check == "expiry":
+        days_left = vc.get("days_left")
+        expiry_text = _fmt_date(vc.get("expiry"))
+        bill_date_text = _fmt_date(vc.get("bill_date"))
+        if expiry_text and bill_date_text and isinstance(days_left, int):
+            summary = (
+                s["expiry_expired_summary"].format(expiry=expiry_text, bill_date=bill_date_text)
+                if days_left < 0
+                else s["expiry_near_summary"].format(expiry=expiry_text, days_left=days_left)
+            )
+        else:
+            summary = message or s["expiry_fallback_summary"]
+        return {
+            "title": title,
+            "summary": summary,
+            "reference": s["ref_expiry"],
+            "calculation": (s["not_calculated_review"] if severity == "review" else s["not_counted"]),
             "amount_text": s["not_counted"],
             "stale": stale,
             "values_compared": compared_entries,

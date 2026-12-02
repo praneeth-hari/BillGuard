@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { generateComplaint } from "../api";
 import { useT } from "../i18n";
-import type { ComplaintLanguage } from "../types";
+import type { BillFlag, ComplaintLanguage } from "../types";
 import { ReportHeader } from "./ReportHeader";
+import { WhereToSend } from "./WhereToSend";
 
 interface ComplaintScreenProps {
   billId: number;
+  flags?: BillFlag[];
   onBack: () => void;
 }
 
@@ -15,7 +17,7 @@ const LANGUAGES: { code: ComplaintLanguage; label: string }[] = [
   { code: "te", label: "తెలుగు" },
 ];
 
-export function ComplaintScreen({ billId, onBack }: ComplaintScreenProps) {
+export function ComplaintScreen({ billId, flags = [], onBack }: ComplaintScreenProps) {
   const { lang: uiLang, t } = useT();
   const [language, setLanguage] = useState<ComplaintLanguage>(uiLang);
   const [body, setBody] = useState<string>("");
@@ -127,6 +129,8 @@ export function ComplaintScreen({ billId, onBack }: ComplaintScreenProps) {
             {t.downloadTxt}
           </button>
         </div>
+
+        <WhereToSend flags={flags} />
       </div>
     </section>
   );

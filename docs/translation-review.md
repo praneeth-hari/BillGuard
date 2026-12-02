@@ -175,3 +175,9 @@ Status: Pending native-speaker review.
 | `unverified_subtotal` | Extracted line totals did not match the printed subtotal. | निकाली गई पंक्तियों का योग छपे उप-योग से मेल नहीं खाता। | తీసిన వరుసల మొత్తం ముద్రించిన ఉప-మొత్తంతో సరిపోలలేదు. |
 | `unverified_unparsed` | Some table rows could not be read, so the bill total was not verified. | तालिका की कुछ पंक्तियाँ पढ़ी नहीं जा सकीं, इसलिए बिल का कुल योग सत्यापित नहीं हुआ। | పట్టికలోని కొన్ని వరుసలు చదవలేకపోయాము, అందువల్ల బిల్లు మొత్తం ధృవీకరించబడలేదు. |
 | `unverified_fallback` | Could not verify this item. | इस मद को सत्यापित नहीं किया जा सका। | ఈ అంశాన్ని ధృవీకరించలేకపోయాము. |
+
+## Added 2 December 2026 (machine-translated, pending native review)
+
+- **Frontend (`frontend/src/i18n/{hi,te}.ts`):** `checkExpiry`, `where*` (7 keys, the "Where to send it" section), `accuracy*` (20 keys, the accuracy page) and `listen*` (3 keys).
+- **Backend (`backend/app/display_i18n.py`):** the `expiry` check label and the `ref_expiry`, `expiry_expired_summary`, `expiry_near_summary` and `expiry_fallback_summary` strings.
+- Please check especially: "Drugs Control department" (राज्य औषधि नियंत्रण विभाग / డ్రగ్స్ కంట్రోల్ విభాగం), "District Consumer Commission" (जिला उपभोक्ता आयोग / జిల్లా వినియోగదారుల కమిషన్), and the phrase for "recall" on the accuracy page.

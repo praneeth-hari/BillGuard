@@ -21,6 +21,7 @@ from pipeline.matching.matcher import (
 )
 from pipeline.ocr.engine import OcrRow, PreprocessMode, run_ocr
 from pipeline.rules.engine import run_all_checks, total_possible_overcharge
+from pipeline.rules.expiry import parse_expiry
 from pipeline.rules.models import (
     BillContext,
     CeilingPrice,
@@ -199,6 +200,7 @@ def match_bill_data(
                 amount=amount,
                 mrp=resolved_mrp,
                 batch=batch,
+                expiry=parse_expiry(raw.get("expiry")),
                 item_date=item_date,
                 ocr_confidence=ocr_conf,
                 number_confidence=(
@@ -357,6 +359,7 @@ def extraction_to_bill_dict(extraction: ExtractionResult) -> dict[str, Any]:
             "unit_price": str(item.unit_price),
             "amount": str(item.amount),
             "batch": item.batch,
+            "expiry": item.expiry,
             "date": bill_date_str,
             "ocr_confidence": (
                 min(item.ocr_confidence, 0.75)

@@ -58,3 +58,6 @@ eval/sample_bills/*
 !eval/sample_bills/bill_052.*
 !eval/sample_bills/bill_053.*
 !eval/sample_bills/bill_054.*
+
+# Real bills used for private validation (never commit)
+eval/real_private/

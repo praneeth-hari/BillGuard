@@ -35,6 +35,7 @@ class LineItem:
     ocr_confidence: float
     match: DrugMatch | None = None
     number_confidence: float | None = None
+    expiry: date | None = None
 
 
 @dataclass(frozen=True)

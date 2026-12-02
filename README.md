@@ -96,7 +96,7 @@ Job states recorded for every bill:
 5. **Privacy by default.** Uploaded files are deleted after 24 hours. No real patient data in the repo.
 6. **Measured.** A labelled set of synthetic bills with planted errors defines "works".
 
-## The five checks
+## The six checks
 
 | Check | Flags when | Severity | Money counted |
 |---|---|---|---|
@@ -105,6 +105,7 @@ Job states recorded for every bill:
 | `ceiling_price` | medicine is an NPPA scheduled formulation and unit price > ceiling price + allowed GST | overcharge | (price − allowed) × qty |
 | `duplicate` | same medicine, same date, same batch (1-character OCR tolerance) billed twice | review | not counted |
 | `generic_saving` | a cheaper Jan Aushadhi equivalent exists with the same composition, strength, form and unit type (compared per unit) | info | shown as possible saving |
+| `expiry` | the printed expiry month ends before the bill date (review) or within 60 days of it (info); skipped when OCR is unsure or the date looks like a misread | review / info | not counted |
 
 All money is `Decimal`, rounded half-up to 2 places. The total possible overcharge takes the largest price check per line plus arithmetic errors, so one rupee is never counted twice.
 
@@ -139,7 +140,9 @@ Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is da
 
 - **Price report:** results read like a lab report. Each medicine shows what you paid, the allowed price as a range bar (red above the limit, green within, dashed when it could not be checked) and a High / Within / Not checked badge. Every row shows its source.
 - **Languages:** the full interface is available in English, Hindi and Telugu. Translations are machine-generated and awaiting native review ([`docs/translation-review.md`](docs/translation-review.md)).
-- **Complaint drafts:** edit and copy the text; BillGuard never sends it.
+- **Complaint drafts:** edit and copy the text; BillGuard never sends it. A "Where to send it" section lists the official channels that fit the bill (NPPA helpline for price issues, the state Drugs Control department for an expired pack, the National Consumer Helpline 1915, and the District Consumer Commission).
+- **Listen:** a button reads the summary aloud in English, Hindi or Telugu using the browser's own voices; nothing is sent anywhere.
+- **"How accurate is this?" page** (`/accuracy`): shows the measured results, including the weak spots. Regenerate its data with `python -m eval.export_accuracy` after an evaluation run.
 - **Share and save:** a `/bills/<id>` link reopens a result while the bill is still stored (24 h), and "Download report" prints a PDF.
 - **Photo help:** tips plus a quick image-quality check before upload.
 - **Works with poor networks:** uploads made offline are queued on the device and sent when the connection returns.
@@ -272,7 +275,7 @@ render.yaml     one-click demo deployment
 docs/           design.md, build-plan.md
 ```
 
-Design details: [`docs/design.md`](docs/design.md).
+Design details: [`docs/design.md`](docs/design.md). How to test on a few real bills without leaking personal data: [`docs/real-bill-validation.md`](docs/real-bill-validation.md).
 
 ## How it was built
 

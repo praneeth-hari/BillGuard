@@ -21,11 +21,18 @@ import {
 import type { QueuedUpload } from "./lib/offlineQueue";
 import type { BillResult, BillStatus } from "./types";
 
+const AccuracyScreen = lazy(() =>
+  import("./components/AccuracyScreen").then((m) => ({ default: m.AccuracyScreen })),
+);
 const ComplaintScreen = lazy(() =>
   import("./components/ComplaintScreen").then((m) => ({ default: m.ComplaintScreen })),
 );
 
-type Screen = "upload" | "progress" | "results" | "complaint" | "expired";
+type Screen = "upload" | "progress" | "results" | "complaint" | "expired" | "accuracy";
+
+function isAccuracyPath(pathname: string): boolean {
+  return /^\/accuracy\/?$/.test(pathname);
+}
 
 function parseBillIdFromPath(pathname: string): number | null {
   const match = pathname.match(/^\/bills\/(\d+)\/?$/);
@@ -134,7 +141,9 @@ export function App() {
 
   useEffect(() => {
     const initialId = parseBillIdFromPath(window.location.pathname);
-    if (initialId !== null) {
+    if (isAccuracyPath(window.location.pathname)) {
+      setScreen("accuracy");
+    } else if (initialId !== null) {
       void loadBillFromId(initialId);
     } else {
       void getQueuedUpload()
@@ -151,7 +160,9 @@ export function App() {
 
     function handlePopState() {
       const id = parseBillIdFromPath(window.location.pathname);
-      if (id !== null) {
+      if (isAccuracyPath(window.location.pathname)) {
+        setScreen("accuracy");
+      } else if (id !== null) {
         void loadBillFromId(id);
       } else {
         setScreen("upload");
@@ -248,6 +259,12 @@ export function App() {
     setHistory([]);
   }
 
+  function handleShowAccuracy(event: { preventDefault: () => void }) {
+    event.preventDefault();
+    window.history.pushState(null, "", "/accuracy");
+    setScreen("accuracy");
+  }
+
   function handleReset() {
     window.history.pushState(null, "", "/");
     setScreen("upload");
@@ -294,7 +311,13 @@ export function App() {
 
         {screen === "complaint" && bill && (
           <Suspense fallback={null}>
-            <ComplaintScreen billId={bill.bill_id} onBack={() => setScreen("results")} />
+            <ComplaintScreen billId={bill.bill_id} flags={bill.flags} onBack={() => setScreen("results")} />
+          </Suspense>
+        )}
+
+        {screen === "accuracy" && (
+          <Suspense fallback={null}>
+            <AccuracyScreen onBack={handleReset} />
           </Suspense>
         )}
 
@@ -315,7 +338,14 @@ export function App() {
       </main>
 
       {screen !== "results" && (
-        <footer className="app-footer no-print">{t.printDisclaimer}</footer>
+        <footer className="app-footer no-print">
+          {t.printDisclaimer}{" "}
+          {screen !== "accuracy" && (
+            <a href="/accuracy" onClick={handleShowAccuracy}>
+              {t.accuracyLink}
+            </a>
+          )}
+        </footer>
       )}
     </div>
   );

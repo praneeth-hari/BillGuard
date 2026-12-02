@@ -112,6 +112,7 @@ export interface Messages {
   checkCeilingPrice: string;
   checkDuplicate: string;
   checkGenericSaving: string;
+  checkExpiry: string;
 
   // Complaint screen
   complaintSubtitlePrefix: string;
@@ -125,6 +126,36 @@ export interface Messages {
   downloadTxt: string;
   copyError: string;
   complaintFailed: string;
+  whereHeading: string;
+  whereBilling: string;
+  whereNppa: string;
+  whereExpired: string;
+  whereConsumer: string;
+  whereCommission: string;
+  whereVerifyNote: string;
+  accuracyLink: string;
+  accuracyTitle: string;
+  accuracyIntro: string;
+  accuracyUpdated: string;
+  accuracyBack: string;
+  accuracyBillsTested: string;
+  accuracyFalseAlarms: string;
+  accuracyPrecision: string;
+  accuracyRecall: string;
+  accuracyReadHeading: string;
+  accuracyQualityClean: string;
+  accuracyQualityPhone: string;
+  accuracyQualityPoor: string;
+  accuracyOverall: string;
+  accuracyFlagsHeading: string;
+  accuracyCheckCol: string;
+  accuracyLimitsHeading: string;
+  accuracyLimit1: string;
+  accuracyLimit2: string;
+  accuracyLimit3: string;
+  listenSummary: string;
+  listenStop: string;
+  listenNoVoice: string;
 
   // Expired / 404 screen
   expiredTitle: string;

@@ -4,6 +4,7 @@ import { formatMoneyInr, useT } from "../i18n";
 import type { Messages } from "../i18n";
 import type { BillFlag, BillResult, LineItem } from "../types";
 import { RangeBar } from "./RangeBar";
+import { ReadAloud } from "./ReadAloud";
 import { ReportHeader } from "./ReportHeader";
 
 interface ResultsScreenProps {
@@ -42,6 +43,8 @@ function getFlagTitle(flag: BillFlag, t: Messages): string {
       return t.checkDuplicate;
     case "generic_saving":
       return t.checkGenericSaving;
+    case "expiry":
+      return t.checkExpiry;
     default:
       return flag.check;
   }
@@ -232,6 +235,27 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
         : t.summaryAllClean;
   }
 
+  const spokenLines: string[] = [];
+  for (const item of bill.line_items) {
+    const itemFlagList = flagsByItem.get(item.id) ?? [];
+    const over = itemFlagList.find((f) => f.severity === "overcharge");
+    const review = itemFlagList.find((f) => f.severity === "review");
+    if (over) {
+      spokenLines.push(
+        `${item.name}. ${t.badgeHigh}${over.amount ? ` ${formatMoneyInr(over.amount)}` : ""}.`,
+      );
+    } else if (review) {
+      spokenLines.push(`${item.name}. ${review.display?.summary ?? t.badgeReview}`);
+    }
+  }
+  const spokenSummary = [
+    `${t.possibleOvercharge}: ${summaryHeadline}.`,
+    summarySentence,
+    ...spokenLines,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   const subtitleParts = [bill.shop_name, formatDateLabel(bill.bill_date)].filter(Boolean);
   const subtitle = subtitleParts.length > 0 ? subtitleParts.join(" · ") : `#${bill.bill_id}`;
   const checkedDate = formatDateLabel(bill.checked_at ?? bill.created_at);
@@ -274,6 +298,7 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
           <button type="button" className="btn btn-outline" onClick={() => window.print()}>
             {t.downloadReport}
           </button>
+          <ReadAloud text={spokenSummary} />
           <button type="button" className="btn btn-ghost" onClick={onStartOver}>
             {t.checkAnotherBill}
           </button>
@@ -310,6 +335,7 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
               const reviewFlag = itemFlags.find((f) => f.severity === "review");
               const unverifiedFlag = itemFlags.find((f) => f.severity === "couldnt_verify");
               const genericFlag = itemFlags.find((f) => f.check === "generic_saving");
+              const expiryFlag = itemFlags.find((f) => f.check === "expiry");
 
               const paid = Number(item.unit_price);
               const { limit, sourceLine, unitLabel } = resolveLimitAndSource(item, itemFlags, t);
@@ -346,6 +372,11 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
                     <td className="col-medicine">
                       <div className="med-name">{item.name}</div>
                       <div className="med-meta">{metaParts.join(" · ")}</div>
+                      {expiryFlag && (
+                        <div className="expiry-note" role="note">
+                          {expiryFlag.display?.summary ?? expiryFlag.message}
+                        </div>
+                      )}
                     </td>
                     <td className={`col-paid tabular ${overchargeFlag ? "paid-high" : ""}`}>
                       <span className="mobile-label">{t.colYouPaid}: </span>

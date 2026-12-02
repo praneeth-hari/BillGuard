@@ -8,6 +8,7 @@ from pipeline.rules.above_mrp import check_above_mrp
 from pipeline.rules.arithmetic import check_arithmetic
 from pipeline.rules.ceiling_price import check_ceiling_price
 from pipeline.rules.duplicate import check_duplicate
+from pipeline.rules.expiry import check_expiry
 from pipeline.rules.generic_saving import check_generic_saving
 from pipeline.rules.models import BillContext, CeilingPrice, Flag, GenericOption
 
@@ -25,6 +26,7 @@ def run_all_checks(
         *check_above_mrp(context),
         *check_ceiling_price(context, ceiling_lookup),
         *check_duplicate(context),
+        *check_expiry(context),
         *check_generic_saving(context, generic_lookup),
     ]
 

@@ -117,6 +117,8 @@ def test_build_flag_display_for_all_five_checks() -> None:
         },
     )
     assert gen["title"] == "Cheaper generic available"
-    assert "Paracetamol 500mg" in gen["summary"]
+    assert "₹38.00 less per unit" in gen["summary"]
+    assert "ask your pharmacist or doctor before switching" in gen["summary"]
+    assert "equivalent" not in gen["summary"].lower()
     assert gen["calculation"] == "(₹50.00 − ₹12.00) × 1 = ₹38.00"
     assert gen["amount_text"] == "₹38.00"

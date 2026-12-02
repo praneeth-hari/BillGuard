@@ -14,7 +14,7 @@ _STRENGTH_TOKEN_RE = re.compile(
 )
 _STRENGTH_EXTRACT_RE = re.compile(
     r"(\d+(?:\.\d+)?\s*(?:mcg|µg|ug|mg|gms?|g|ml|l|iu|%)"
-    r"(?:\s*[/+]\s*\d+(?:\.\d+)?\s*(?:mcg|µg|ug|mg|gms?|g|ml|l|iu|%))*)",
+    r"(?:\s*[/+]\s*(?:\d+(?:\.\d+)?\s*)?(?:mcg|µg|ug|mg|gms?|g|ml|l|iu|%))*)",
     re.IGNORECASE,
 )
 

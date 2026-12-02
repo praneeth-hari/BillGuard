@@ -1,0 +1,33 @@
+:root {
+  --color-header: #2b3a67;
+  --color-header-text: #ffffff;
+  --color-ink: #1b2033;
+  --color-ink-soft: #5b6478;
+  --color-rule: #e7eaf0;
+  --color-panel: #f6f7fa;
+  --color-surface: #ffffff;
+
+  --color-high: #b42318;
+  --color-high-text: #912018;
+  --color-high-bg: #fdecea;
+
+  --color-within: #2f6b4f;
+  --color-within-text: #1f4d38;
+  --color-within-bg: #e6f2ec;
+
+  --color-grey-text: #3d4557;
+  --color-grey-bg: #eef0f4;
+
+  --color-warn-text: #7a4b00;
+  --color-warn-bg: #fdf4e3;
+  --color-warn-border: #d99b26;
+
+  --color-range-track: #e7eaf0;
+  --color-range-allowed: #c9d3e6;
+  --color-range-tick: #2b3a67;
+
+  --radius-report: 6px;
+  --radius-badge: 4px;
+
+  --font-sans: "Anek Latin", "Anek Devanagari", "Anek Telugu", system-ui, -apple-system, sans-serif;
+}

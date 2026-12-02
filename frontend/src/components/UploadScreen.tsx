@@ -1,5 +1,6 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { useRef, useState } from "react";
+import type { DragEvent } from "react";
+import { ReportHeader } from "./ReportHeader";
 
 interface UploadScreenProps {
   onUpload: (file: File) => Promise<void>;
@@ -8,17 +9,22 @@ interface UploadScreenProps {
 }
 
 export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProps) {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!selectedFile) {
-      setLocalError("Please choose a bill photo (JPEG/PNG) or PDF first.");
-      return;
-    }
+  async function processFile(file: File | null) {
+    if (!file) return;
     setLocalError(null);
-    await onUpload(selectedFile);
+    await onUpload(file);
+  }
+
+  function handleDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDragging(false);
+    const dropped = e.dataTransfer.files?.[0] ?? null;
+    void processFile(dropped);
   }
 
   async function handleSampleBill() {
@@ -39,75 +45,88 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
   const displayError = localError ?? error;
 
   return (
-    <section className="card" aria-labelledby="upload-heading">
-      <h2 id="upload-heading">Upload a hospital or pharmacy bill</h2>
-      <p className="muted">
-        Check medicine prices against printed MRP and official NPPA ceiling prices.
-      </p>
+    <section className="report-sheet" aria-labelledby="upload-heading">
+      <ReportHeader title="Check a medicine bill" />
 
-      <div className="privacy-box" role="note">
-        <strong>Privacy by default:</strong> Uploaded files are automatically deleted after 24
-        hours. BillGuard never sends complaints without you.
-      </div>
+      <div className="sheet-body">
+        <p id="upload-heading" className="upload-lead">
+          Upload a pharmacy or hospital bill to compare medicine prices against printed MRP and
+          official government limits.
+        </p>
 
-      <form onSubmit={handleSubmit} className="upload-form">
-        <div className="field">
-          <label htmlFor="bill-file" className="field-label">
-            Choose bill image or PDF (JPEG, PNG, PDF, max 10 MB)
-          </label>
+        <div
+          className={`drop-zone ${isDragging ? "drop-zone-active" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+        >
+          <p className="drop-zone-text">
+            Drop a bill photo or PDF here (JPEG, PNG, PDF, max 10 MB)
+          </p>
+
           <input
+            ref={fileInputRef}
             id="bill-file"
+            className="sr-only"
             type="file"
             accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-            onChange={(e) => {
-              setSelectedFile(e.target.files?.[0] ?? null);
-              setLocalError(null);
-            }}
+            onChange={(e) => void processFile(e.target.files?.[0] ?? null)}
           />
-        </div>
-
-        <div className="field">
-          <label htmlFor="bill-camera" className="field-label">
-            Or take a photo with your camera
-          </label>
           <input
+            ref={cameraInputRef}
             id="bill-camera"
+            className="sr-only"
             type="file"
             accept="image/*"
             capture="environment"
-            onChange={(e) => {
-              setSelectedFile(e.target.files?.[0] ?? null);
-              setLocalError(null);
-            }}
+            onChange={(e) => void processFile(e.target.files?.[0] ?? null)}
           />
+
+          <div className="upload-actions">
+            <button
+              type="button"
+              className="btn btn-indigo"
+              disabled={isSubmitting}
+              onClick={() => cameraInputRef.current?.click()}
+            >
+              Take photo
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline"
+              disabled={isSubmitting}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {isSubmitting ? "Uploading…" : "Upload PDF or image"}
+            </button>
+          </div>
+
+          <div className="sample-link-wrap">
+            <button
+              type="button"
+              className="btn-link"
+              disabled={isSubmitting}
+              onClick={handleSampleBill}
+            >
+              Try a sample bill
+            </button>
+          </div>
         </div>
 
-        {selectedFile && (
-          <p className="selected-file">
-            Selected: <strong>{selectedFile.name}</strong>
-          </p>
-        )}
-
         {displayError && (
-          <div className="alert alert-error" role="alert">
-            <span aria-hidden="true">✕</span> {displayError}
+          <div className="notice notice-high" role="alert">
+            {displayError}
           </div>
         )}
 
-        <div className="actions-row">
-          <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-            {isSubmitting ? "Uploading…" : "Audit bill"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={isSubmitting}
-            onClick={handleSampleBill}
-          >
-            Try a sample bill
-          </button>
-        </div>
-      </form>
+        <p className="privacy-line" role="note">
+          Uploaded files are automatically deleted after 24 hours. BillGuard never sends
+          complaints for you.
+        </p>
+      </div>
     </section>
   );
 }

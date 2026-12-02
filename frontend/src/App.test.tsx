@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { ComplaintScreen } from "./components/ComplaintScreen";
 import { ProgressScreen } from "./components/ProgressScreen";
+import { computeRangePositions, RangeBar } from "./components/RangeBar";
 import { ResultsScreen } from "./components/ResultsScreen";
 import { UploadScreen } from "./components/UploadScreen";
 import type { BillResult } from "./types";
@@ -10,6 +11,9 @@ import type { BillResult } from "./types";
 const SAMPLE_BILL: BillResult = {
   bill_id: 7,
   status: "done",
+  shop_name: "SAMPLE - Banyan Health Store (Demo)",
+  bill_date: "2026-11-05",
+  checked_at: "2026-12-01T10:00:05Z",
   ocr_confidence: 0.92,
   total_billed: "215.00",
   total_possible_overcharge: "15.00",
@@ -83,6 +87,11 @@ const SAMPLE_BILL: BillResult = {
         calculation: "(₹45.00 − ₹30.00) × 1 = ₹15.00",
         amount_text: "₹15.00",
         stale: false,
+        values_compared: [
+          { key: "unit_price", label: "Unit price", value: "₹45.00" },
+          { key: "mrp", label: "MRP", value: "₹30.00" },
+          { key: "qty", label: "Qty", value: "1" },
+        ],
       },
     },
     {
@@ -138,11 +147,12 @@ const SAMPLE_BILL: BillResult = {
         },
       },
       confidence: 0.96,
-      message: "Cheaper generic available.",
+      message: "Jan Aushadhi lower-priced option available.",
       display: {
         title: "Cheaper generic available",
-        summary: "Paracetamol 650mg costs ₹10.00 per unit instead of ₹45.00.",
-        reference: "Jan Aushadhi (PMBJP) generic list (pmbjp-2026)",
+        summary:
+          "Jan Aushadhi has a medicine with the same listed ingredient and strength for ₹35.00 less per unit. Salt and formulation can differ — ask your pharmacist or doctor before switching.",
+        reference: "Jan Aushadhi (PMBJP) generic list (pmbjp-2026-12-01)",
         calculation: "(₹45.00 − ₹10.00) × 1 = ₹35.00",
         amount_text: "₹35.00",
         stale: false,
@@ -154,54 +164,68 @@ const SAMPLE_BILL: BillResult = {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+  window.history.replaceState(null, "", "/");
+});
+
+describe("RangeBar", () => {
+  it("clamps positions inside [0, 100] and renders descriptive aria-label", () => {
+    const extremeHigh = computeRangePositions(10000, 1);
+    expect(extremeHigh).not.toBeNull();
+    expect(extremeHigh!.dotPct).toBeLessThanOrEqual(97);
+    expect(extremeHigh!.tickPct).toBeGreaterThanOrEqual(2);
+
+    const zeroPaid = computeRangePositions(0, 100);
+    expect(zeroPaid!.dotPct).toBeGreaterThanOrEqual(3);
+
+    render(<RangeBar paid={70.98} limit={55.98} unitLabel="strip" excessAmount="15.00" />);
+    expect(
+      screen.getByRole("img", {
+        name: "You paid ₹70.98 per strip. Allowed ₹55.98. High by ₹15.00 per strip.",
+      }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("ResultsScreen", () => {
-  it("groups flags, shows generic saving summary, and hides amounts on couldnt_verify", () => {
+  it("renders lab-report table, generic saving line, and hides couldnt_verify amounts", () => {
     render(
       <ResultsScreen bill={SAMPLE_BILL} onDraftComplaint={vi.fn()} onStartOver={vi.fn()} />,
     );
 
-    const overchargeSection = screen.getByRole("region", { name: /Possible overcharges/i });
-    const reviewSection = screen.getByRole("region", { name: /Please review/i });
-    const unverifiedSection = screen.getByRole("region", { name: /Couldn't verify/i });
+    expect(screen.getByText("BillGuard price report")).toBeInTheDocument();
+    expect(screen.getByText(/SAMPLE - Banyan Health Store/i)).toBeInTheDocument();
+    expect(screen.getByText("3 items read")).toBeInTheDocument();
+    expect(screen.getByText("1 of 3 medicines is priced above reference limits.")).toBeInTheDocument();
+    expect(screen.getByText("Possible saving with Jan Aushadhi: ₹35.00")).toBeInTheDocument();
 
-    expect(within(overchargeSection).getByText("Dolo 650mg")).toBeInTheDocument();
-    expect(within(overchargeSection).getByText("Charged above MRP")).toBeInTheDocument();
-    expect(within(overchargeSection).queryByText("above_mrp")).not.toBeInTheDocument();
+    expect(screen.getByText("High (+₹15.00)")).toBeInTheDocument();
+    expect(screen.getByText("Review")).toBeInTheDocument();
+    expect(screen.getByText("Not checked")).toBeInTheDocument();
+    expect(screen.queryByText(/₹99\.00/)).not.toBeInTheDocument();
 
-    expect(within(reviewSection).getByText("Azithral 500")).toBeInTheDocument();
-    expect(screen.getByText(/Possible saving with generics/i)).toBeInTheDocument();
-    expect(screen.getByText("₹35.00")).toBeInTheDocument();
-
-    expect(within(unverifiedSection).getByText("BlurMed 250")).toBeInTheDocument();
-    expect(
-      within(unverifiedSection).getByText(/No amount shown — item could not be verified/i),
-    ).toBeInTheDocument();
-    expect(within(unverifiedSection).queryByText(/₹99\.00/)).not.toBeInTheDocument();
-
-    expect(screen.getByText(/effective 30 Sep 2020/i)).toBeInTheDocument();
+    // Print view footer and all evidence rows exist in the DOM for @media print
+    expect(screen.getByText("Generated by BillGuard. Not legal advice.")).toBeInTheDocument();
+    expect(document.querySelectorAll("tr.evidence-row").length).toBe(3);
   });
 
-  it("toggles evidence panel with ordered human labels and rule id", () => {
+  it("expands row evidence via keyboard Enter and shows generic suggestion", () => {
     render(
       <ResultsScreen bill={SAMPLE_BILL} onDraftComplaint={vi.fn()} onStartOver={vi.fn()} />,
     );
 
-    const buttons = screen.getAllByRole("button", { name: /View evidence/i });
-    fireEvent.click(buttons[0]);
+    const row = screen.getByRole("button", { name: /Dolo 650mg/i });
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(row).toHaveAttribute("aria-expanded", "true");
 
-    const evidenceRegion = screen.getByRole("region", {
-      name: /Evidence for Charged above MRP/i,
-    });
-    expect(within(evidenceRegion).getByText("On your bill")).toBeInTheDocument();
-    expect(within(evidenceRegion).getByText("What we checked")).toBeInTheDocument();
-    expect(within(evidenceRegion).getByText("Reference")).toBeInTheDocument();
-    expect(within(evidenceRegion).getByText("Calculation")).toBeInTheDocument();
-    expect(within(evidenceRegion).getByText("Amount")).toBeInTheDocument();
-    expect(within(evidenceRegion).getByText("MRP printed on bill")).toBeInTheDocument();
-    expect(within(evidenceRegion).getByText("(₹45.00 − ₹30.00) × 1 = ₹15.00")).toBeInTheDocument();
-    expect(within(evidenceRegion).getByText("Rule id: above_mrp")).toBeInTheDocument();
+    const evidenceRow = row.nextElementSibling as HTMLElement;
+    expect(within(evidenceRow).getByText("On your bill")).toBeInTheDocument();
+    expect(within(evidenceRow).getByText("MRP printed on bill")).toBeInTheDocument();
+    expect(within(evidenceRow).getByText("(₹45.00 − ₹30.00) × 1 = ₹15.00")).toBeInTheDocument();
+    expect(within(evidenceRow).getByText("Rule id: above_mrp")).toBeInTheDocument();
+    expect(
+      within(evidenceRow).getByText(/ask your pharmacist or doctor before switching/i),
+    ).toBeInTheDocument();
   });
 });
 
@@ -210,20 +234,65 @@ describe("ProgressScreen", () => {
     vi.useFakeTimers();
     render(<ProgressScreen billId={7} status="ocr" error={null} onRetry={vi.fn()} />);
 
-    expect(screen.getByText(/0s/)).toBeInTheDocument();
+    expect(screen.getByText(/Elapsed: 0s/)).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(31000);
     });
-    expect(screen.getByText(/31s/)).toBeInTheDocument();
+    expect(screen.getByText(/Elapsed: 31s/)).toBeInTheDocument();
     expect(screen.getByText(/Still working/i)).toBeInTheDocument();
   });
 });
 
-describe("App footer", () => {
-  it("shows the non-legal-advice disclaimer footer", () => {
+describe("App routing & UploadScreen", () => {
+  it("loads report directly when visiting /bills/<id>", async () => {
+    window.history.replaceState(null, "", "/bills/7");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(SAMPLE_BILL), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
     render(<App />);
+    expect(await screen.findByText("Dolo 650mg")).toBeInTheDocument();
+    expect(screen.getByText("High (+₹15.00)")).toBeInTheDocument();
+  });
+
+  it("uploads bundled sample bill when Try a sample bill is clicked", async () => {
+    const onUpload = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(new Blob(["pngdata"], { type: "image/png" }), { status: 200 }),
+    );
+
+    render(<UploadScreen onUpload={onUpload} isSubmitting={false} error={null} />);
+    fireEvent.click(screen.getByRole("button", { name: /Try a sample bill/i }));
+
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1));
+    const uploadedFile = onUpload.mock.calls[0][0] as File;
+    expect(uploadedFile.name).toBe("sample-bill.png");
+  });
+
+  it("shows wake-up banner when upload request takes more than 10s", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      if (String(input).includes("sample-bill.png")) {
+        return Promise.resolve(
+          new Response(new Blob(["pngdata"], { type: "image/png" }), { status: 200 }),
+        );
+      }
+      return new Promise(() => {});
+    });
+
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Try a sample bill/i }));
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(10500);
+    });
     expect(
-      screen.getByText(/BillGuard checks bills against official reference prices\. It is not legal advice\./i),
+      screen.getByText(/Free demo server is waking up, this can take up to a minute\./i),
     ).toBeInTheDocument();
   });
 });
@@ -254,52 +323,8 @@ describe("ComplaintScreen", () => {
     const textarea = await screen.findByLabelText(/Editable complaint letter/i);
     await waitFor(() => expect(textarea).toHaveValue(draftBody));
 
-    const copyBtn = screen.getByRole("button", { name: /Copy draft/i });
-    fireEvent.click(copyBtn);
-
+    fireEvent.click(screen.getByRole("button", { name: /Copy draft/i }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(draftBody));
-    expect(screen.getByRole("button", { name: /Copied!/i })).toBeInTheDocument();
-  });
-});
-
-describe("UploadScreen & wake-up banner", () => {
-  it("uploads bundled sample bill when Try a sample bill is clicked", async () => {
-    const onUpload = vi.fn().mockResolvedValue(undefined);
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(new Blob(["pngdata"], { type: "image/png" }), { status: 200 }),
-    );
-
-    render(<UploadScreen onUpload={onUpload} isSubmitting={false} error={null} />);
-    fireEvent.click(screen.getByRole("button", { name: /Try a sample bill/i }));
-
-    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1));
-    const uploadedFile = onUpload.mock.calls[0][0] as File;
-    expect(uploadedFile.name).toBe("sample-bill.png");
-  });
-
-  it("shows wake-up banner when first API request takes more than 10s", async () => {
-    vi.useFakeTimers();
-    vi.spyOn(globalThis, "fetch").mockImplementation(
-      (input) => {
-        if (String(input).includes("sample-bill.png")) {
-          return Promise.resolve(
-            new Response(new Blob(["pngdata"], { type: "image/png" }), { status: 200 }),
-          );
-        }
-        return new Promise(() => {});
-      },
-    );
-
-    render(<App />);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Try a sample bill/i }));
-    });
-
-    act(() => {
-      vi.advanceTimersByTime(10500);
-    });
-    expect(
-      screen.getByText(/Free demo server is waking up, this can take up to a minute\./i),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Copied$/i })).toBeInTheDocument();
   });
 });

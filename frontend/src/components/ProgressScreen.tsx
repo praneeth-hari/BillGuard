@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { BillStatus } from "../types";
+import { ReportHeader } from "./ReportHeader";
 
 interface ProgressScreenProps {
   billId: number;
@@ -14,7 +15,7 @@ const STAGES: { key: BillStatus; label: string }[] = [
   { key: "extracting", label: "Extracting line items" },
   { key: "matching", label: "Matching medicines" },
   { key: "checking", label: "Running price & arithmetic rules" },
-  { key: "done", label: "Audit complete" },
+  { key: "done", label: "Report ready" },
 ];
 
 function stageIndex(status: BillStatus): number {
@@ -40,57 +41,56 @@ export function ProgressScreen({ billId, status, error, onRetry }: ProgressScree
   }, [status]);
 
   return (
-    <section className="card" aria-labelledby="progress-heading">
-      <h2 id="progress-heading">Auditing Bill #{billId}</h2>
+    <section className="report-sheet" aria-labelledby="progress-heading">
+      <ReportHeader title="BillGuard price report" subtitle={`Checking Bill #${billId}`} />
 
-      {status === "failed" ? (
-        <div className="alert alert-error" role="alert">
-          <p>
-            <span aria-hidden="true">✕</span> <strong>Audit failed:</strong>{" "}
-            {error ?? "We could not process this bill file."}
-          </p>
-          <button type="button" className="btn btn-primary" onClick={onRetry}>
-            Upload another bill
-          </button>
-        </div>
-      ) : (
-        <>
-          <p className="muted" aria-live="polite">
-            Current stage: <strong>{STAGES[currentIdx]?.label ?? status}</strong> · Elapsed:{" "}
-            <strong>{elapsedSeconds}s</strong>
-          </p>
-          {elapsedSeconds > 30 && (
-            <div className="privacy-box" role="status">
-              Still working — reading your bill and checking it against over 250,000 medicines can
-              take up to a minute.
+      <div className="sheet-body">
+        {status === "failed" ? (
+          <div className="notice notice-high" role="alert">
+            <p id="progress-heading">
+              <strong>Check failed:</strong> {error ?? "We could not process this bill file."}
+            </p>
+            <button type="button" className="btn btn-indigo" onClick={onRetry}>
+              Upload another bill
+            </button>
+          </div>
+        ) : (
+          <>
+            <div id="progress-heading" className="progress-meta" aria-live="polite">
+              <span>
+                Stage: <strong>{STAGES[currentIdx]?.label ?? status}</strong>
+              </span>
+              <span className="tabular">Elapsed: {elapsedSeconds}s</span>
             </div>
-          )}
-          <ol className="stage-list">
-            {STAGES.map((stage, idx) => {
-              const isDone = idx < currentIdx || status === "done";
-              const isCurrent = idx === currentIdx && status !== "done";
-              return (
-                <li
-                  key={stage.key}
-                  className={`stage-item ${isDone ? "stage-done" : ""} ${
-                    isCurrent ? "stage-current" : ""
-                  }`}
-                >
-                  <span className="stage-icon" aria-hidden="true">
-                    {isDone ? "✓" : isCurrent ? "●" : "○"}
-                  </span>
-                  <span>
-                    {stage.label}{" "}
-                    <span className="sr-only">
-                      {isDone ? "(completed)" : isCurrent ? "(in progress)" : "(pending)"}
-                    </span>
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </>
-      )}
+
+            {elapsedSeconds > 30 && (
+              <div className="notice notice-warn" role="status">
+                Still working — reading your bill and checking it against over 250,000 medicines
+                can take up to a minute.
+              </div>
+            )}
+
+            <ol className="stage-checklist">
+              {STAGES.map((stage, idx) => {
+                const isDone = idx < currentIdx || status === "done";
+                const isCurrent = idx === currentIdx && status !== "done";
+                const stateLabel = isDone ? "Done" : isCurrent ? "Working" : "Pending";
+                return (
+                  <li
+                    key={stage.key}
+                    className={`checklist-row ${isDone ? "checklist-done" : ""} ${
+                      isCurrent ? "checklist-current" : ""
+                    }`}
+                  >
+                    <span className="checklist-label">{stage.label}</span>
+                    <span className="checklist-state">{stateLabel}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
+      </div>
     </section>
   );
 }

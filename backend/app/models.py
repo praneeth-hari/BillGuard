@@ -75,6 +75,8 @@ class Bill(Base):
     total_possible_overcharge: Mapped[Decimal | None] = mapped_column(
         Numeric(12, 2), nullable=True
     )
+    shop_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    bill_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utc_now, nullable=False
     )

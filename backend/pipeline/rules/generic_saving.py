@@ -69,8 +69,8 @@ def check_generic_saving(
                         source_version=option.source_version,
                     ),
                     message=(
-                        f"Line {item.line_no}: Jan Aushadhi generic {option.generic_name} "
-                        f"({option.drug_code}) costs {option.unit_price}/unit; "
+                        f"Line {item.line_no}: Jan Aushadhi has {option.generic_name} "
+                        f"({option.drug_code}) at {option.unit_price}/unit; "
                         f"possible saving {possible_saving}."
                     ),
                 )

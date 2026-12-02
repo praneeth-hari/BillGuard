@@ -165,6 +165,8 @@ def _run_audit_attempt(bill_id: int) -> tuple[str, int | None, Exception | None]
                 else sum((ri.amount for ri in rule_items), start=Decimal(0))
             )
             bill.total_possible_overcharge = total_overcharge
+            bill.shop_name = extraction.footer.shop_name
+            bill.bill_date = extraction.footer.bill_date
             bill.status = "done"
             current_event.status = "completed"
             current_event.finished_at = _utc_now()

@@ -337,15 +337,23 @@ def build_flag_display(
         generic = _fmt_rs(vc.get("generic_unit_price"))
         qty = _fmt_qty(vc.get("qty"))
         saving = _fmt_rs(vc.get("possible_saving"))
-        generic_name = ev.get("generic_name") or "Jan Aushadhi generic"
         reference = _format_source_reference(ev, "Jan Aushadhi (PMBJP) price list")
+        try:
+            per_unit_diff = (
+                Decimal(str(vc["billed_unit_price"])) - Decimal(str(vc["generic_unit_price"]))
+            ).quantize(Decimal("0.01"))
+            diff_text = f"₹{per_unit_diff}"
+        except (KeyError, InvalidOperation, ValueError):
+            diff_text = saving or "less"
         summary = (
-            f"{generic_name} costs {generic} per unit instead of {billed}."
+            f"Jan Aushadhi has a medicine with the same listed ingredient and strength for "
+            f"{diff_text} less per unit. Salt and formulation can differ — ask your pharmacist "
+            "or doctor before switching."
             if billed and generic
-            else (message or "Cheaper generic equivalent available.")
+            else (message or "Jan Aushadhi has a lower-priced option with the same listed ingredient.")
         )
         calculation = (
-            f"({billed} \u2212 {generic}) \u00d7 {qty} = {saving}"
+            f"({billed} − {generic}) × {qty} = {saving}"
             if billed and generic and saving
             else "Informational only"
         )

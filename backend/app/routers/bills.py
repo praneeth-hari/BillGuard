@@ -150,10 +150,19 @@ def get_bill(bill_id: int, db: Annotated[Session, Depends(get_db)]) -> dict[str,
     ]
 
     couldnt_verify_count = sum(1 for f in bill.flags if f.severity == "couldnt_verify")
+    completed_events = [
+        ev.finished_at
+        for ev in bill.job_events
+        if ev.status == "completed" and ev.finished_at is not None
+    ]
+    checked_at = max(completed_events) if completed_events else bill.created_at
 
     return {
         "bill_id": bill.id,
         "status": bill.status,
+        "shop_name": bill.shop_name,
+        "bill_date": bill.bill_date.isoformat() if bill.bill_date else None,
+        "checked_at": checked_at.isoformat(),
         "ocr_confidence": bill.ocr_confidence,
         "total_billed": str(bill.total_billed) if bill.total_billed is not None else None,
         "total_possible_overcharge": (

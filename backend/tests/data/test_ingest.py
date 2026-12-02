@@ -203,3 +203,33 @@ def test_ingest_generics_csv_with_utf8_bom(db_session: Session, tmp_path: Path) 
 
     assert rows["11"].units_per_pack is None
     assert rows["11"].mrp_per_unit is None
+
+
+def test_ingest_generics_cleans_ww_wv_per_ml_and_duplicate_words(
+    db_session: Session, tmp_path: Path
+) -> None:
+    """Generics parser cleans w/w, w/v, 'per ml', mouthwash, and repeated salt words."""
+    csv_path = tmp_path / "janaushadhi_clean.csv"
+    csv_content = (
+        '"Sr No","Drug Code","Generic Name","Unit Size","MRP","Group Name"\n'
+        '"1","7","Diclofenac Gel IP 1.16%w/w (Diclofenac Diethylamine)","15 g","12.38","Derm"\n'
+        '"2","10","Diclofenac Sodium Injection IP 25mg per ml","3 ml","3.75","Pain"\n'
+        '"3","24","Pentazocine Injection IP 30mg per ml","1 ml","11.20","Pain"\n'
+        '"4","117","Chlorhexidine Mouthwash IP 0.2% w/v","100 ml","22.00","Dental"\n'
+        '"5","122","Ketoconazole Lotion 2% w/v","50 ml","35.00","Derm"\n'
+    )
+    csv_path.write_bytes(b"\xef\xbb\xbf" + csv_content.encode("utf-8"))
+
+    summary = ingest_generics(db_session, csv_path, version="pmbjp-clean-test")
+    assert summary.rows_loaded == 5
+
+    rows = {r.drug_code: r for r in db_session.scalars(select(Generic)).all()}
+    assert rows["7"].generic_name == "diclofenac diethylamine 1.16%"
+    assert rows["7"].form == "gel"
+    assert rows["10"].generic_name == "diclofenac sodium 25 mg/ml"
+    assert rows["10"].strength == "25 mg/ml"
+    assert rows["24"].generic_name == "pentazocine 30 mg/ml"
+    assert rows["117"].generic_name == "chlorhexidine 0.2%"
+    assert rows["117"].form == "mouthwash"
+    assert rows["122"].generic_name == "ketoconazole 2%"
+    assert rows["122"].form == "lotion"

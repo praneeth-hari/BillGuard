@@ -57,6 +57,9 @@ export interface BillFlag {
 export interface BillResult {
   bill_id: number;
   status: BillStatus;
+  shop_name?: string | null;
+  bill_date?: string | null;
+  checked_at?: string | null;
   ocr_confidence: number | null;
   total_billed: string | null;
   total_possible_overcharge: string | null;

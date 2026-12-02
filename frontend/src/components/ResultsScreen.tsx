@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import type { KeyboardEvent } from "react";
 import type { BillFlag, BillResult, LineItem } from "../types";
+import { RangeBar } from "./RangeBar";
+import { ReportHeader } from "./ReportHeader";
 
 interface ResultsScreenProps {
   bill: BillResult;
@@ -15,57 +18,28 @@ const FALLBACK_LABELS: Record<string, string> = {
   generic_saving: "Cheaper generic available",
 };
 
-const MONEY_KEYS = new Set([
-  "unit_price",
-  "mrp",
-  "ceiling_price",
-  "allowed_unit_price",
-  "expected_amount",
-  "billed_amount",
-  "difference",
-  "tolerance",
-  "bill_total",
-  "sum_of_line_amounts",
-  "tax_total",
-  "discount_total",
-  "expected_total",
-  "subtotal",
-  "billed_unit_price",
-  "generic_unit_price",
-  "possible_saving",
-]);
-
-const COMPARED_LABELS: Record<string, string> = {
-  mrp: "MRP",
-  qty: "Qty",
-  unit_price: "Unit price",
-  ceiling_price: "Ceiling price",
-  gst_rate: "GST rate",
-};
-
-function formatComparedLabel(key: string): string {
-  if (COMPARED_LABELS[key]) return COMPARED_LABELS[key];
-  const spaced = key.replace(/_/g, " ");
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
-function formatMoney(value: string | null | undefined): string {
-  if (value === null || value === undefined || value === "") {
-    return "—";
-  }
+function formatMoney(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
   const num = Number(value);
-  if (Number.isNaN(num)) {
-    return `₹${value}`;
-  }
+  if (Number.isNaN(num)) return `₹${value}`;
   return `₹${num.toFixed(2)}`;
 }
 
-function formatComparedValue(key: string, val: unknown): string {
-  if (val === null || val === undefined) return "—";
-  if (MONEY_KEYS.has(key)) {
-    return formatMoney(String(val));
-  }
-  return String(val);
+function formatQty(value: string): string {
+  const num = Number(value);
+  if (Number.isNaN(num)) return value;
+  return Number.isInteger(num) ? String(num) : String(num);
+}
+
+function formatDateLabel(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function getFlagTitle(flag: BillFlag): string {
@@ -89,33 +63,52 @@ function computeGenericSavingTotal(flags: BillFlag[]): number {
     const raw = vc?.possible_saving ?? flag.amount;
     if (raw !== undefined && raw !== null) {
       const n = Number(raw);
-      if (!Number.isNaN(n) && n > 0) {
-        total += n;
-      }
+      if (!Number.isNaN(n) && n > 0) total += n;
     }
   }
   return total;
 }
 
-function EvidencePanel({
+function resolveLimitAndSource(
+  item: LineItem,
+  itemFlags: BillFlag[],
+): { limit: number | null; sourceLine: string; unitLabel: string } {
+  const overchargeFlag = itemFlags.find((f) => f.severity === "overcharge");
+  const reviewFlag = itemFlags.find((f) => f.severity === "review");
+  const unverifiedFlag = itemFlags.find((f) => f.severity === "couldnt_verify");
+  const primary = overchargeFlag ?? reviewFlag ?? unverifiedFlag;
+
+  let limit: number | null = item.mrp !== null ? Number(item.mrp) : null;
+  const vc = (primary?.evidence?.values_compared ?? {}) as Record<string, unknown>;
+  if (vc.allowed_unit_price !== undefined) {
+    limit = Number(vc.allowed_unit_price);
+  } else if (vc.mrp !== undefined) {
+    limit = Number(vc.mrp);
+  }
+
+  let sourceLine = "Reference price unavailable";
+  if (limit !== null && !Number.isNaN(limit)) {
+    const refText = primary?.display?.reference ?? "MRP printed on bill";
+    const shortRef = refText.toLowerCase().includes("nppa")
+      ? `NPPA limit ₹${limit.toFixed(2)}`
+      : refText.toLowerCase().includes("indian medicine")
+        ? `Dataset MRP ₹${limit.toFixed(2)}`
+        : `MRP ₹${limit.toFixed(2)}, printed on bill`;
+    sourceLine = shortRef;
+  } else if (primary?.display?.reference) {
+    sourceLine = primary.display.reference;
+  }
+
+  return { limit, sourceLine, unitLabel: "unit" };
+}
+
+function FlagEvidenceBlock({
   flag,
-  lineItem,
+  rawText,
 }: {
   flag: BillFlag;
-  lineItem: LineItem | undefined;
+  rawText: string;
 }) {
-  const ev = flag.evidence ?? {};
-  const vc =
-    ev.values_compared && typeof ev.values_compared === "object"
-      ? (ev.values_compared as Record<string, unknown>)
-      : null;
-
-  const billLineText =
-    lineItem?.raw_text ||
-    (typeof ev.bill_line_text === "string" ? ev.bill_line_text : "") ||
-    lineItem?.name ||
-    "Bill total";
-
   const title = getFlagTitle(flag);
   const summary = flag.display?.summary ?? flag.message;
   const reference = flag.display?.reference ?? "Reference check";
@@ -129,31 +122,20 @@ function EvidencePanel({
       ? "Not counted"
       : (flag.display?.amount_text ??
         (flag.amount !== null ? formatMoney(flag.amount) : "Not counted"));
-  const stale = isStaleFlag(flag);
-
-  const comparedEntries =
-    flag.display?.values_compared ??
-    (vc
-      ? Object.entries(vc).map(([key, val]) => ({
-          key,
-          label: formatComparedLabel(key),
-          value: formatComparedValue(key, val),
-        }))
-      : []);
+  const compared = flag.display?.values_compared ?? [];
 
   return (
-    <div className="evidence-panel" role="region" aria-label={`Evidence for ${title}`}>
-      {stale && (
-        <div className="alert alert-warn evidence-stale" role="note">
-          <span aria-hidden="true">⚠</span> Reference price list is older than the allowed age
-          limit, so this is flagged for manual verification only.
+    <div className="evidence-block">
+      {isStaleFlag(flag) && (
+        <div className="notice notice-warn" role="note">
+          Reference price list is older than 400 days relative to this bill, so this item is marked
+          for manual review.
         </div>
       )}
-
-      <dl className="evidence-list">
+      <dl className="evidence-dl">
         <div className="evidence-pair">
           <dt>On your bill</dt>
-          <dd>{billLineText}</dd>
+          <dd>{rawText}</dd>
         </div>
         <div className="evidence-pair">
           <dt>What we checked</dt>
@@ -167,218 +149,335 @@ function EvidencePanel({
         </div>
         <div className="evidence-pair">
           <dt>Calculation</dt>
-          <dd>{calculation}</dd>
+          <dd className="tabular">{calculation}</dd>
         </div>
         <div className="evidence-pair">
           <dt>Amount</dt>
-          <dd>{amountText}</dd>
+          <dd className="tabular">{amountText}</dd>
         </div>
+        {compared.map((entry) => (
+          <div key={entry.key} className="evidence-pair">
+            <dt>{entry.label}</dt>
+            <dd className="tabular">{entry.value}</dd>
+          </div>
+        ))}
       </dl>
-
-      {comparedEntries.length > 0 && (
-        <div className="compared-values">
-          <div className="compared-heading">Values compared</div>
-          <dl className="evidence-list">
-            {comparedEntries.map((entry) => (
-              <div key={entry.key} className="evidence-pair">
-                <dt>{entry.label}</dt>
-                <dd>{entry.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-
       <div className="rule-id-line">Rule id: {flag.check}</div>
     </div>
   );
 }
 
-function FlagCard({
-  flag,
-  lineItem,
-  badgeIcon,
-  badgeText,
-  badgeClass,
-  hideAmount,
-}: {
-  flag: BillFlag;
-  lineItem: LineItem | undefined;
-  badgeIcon: string;
-  badgeText: string;
-  badgeClass: string;
-  hideAmount?: boolean;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const title = lineItem ? lineItem.name : "Bill total";
-  const plainLabel = getFlagTitle(flag);
-  const summary = flag.display?.summary ?? flag.message;
-
-  return (
-    <article className="flag-card">
-      <div className="flag-header">
-        <span className={`badge ${badgeClass}`}>
-          <span aria-hidden="true">{badgeIcon}</span> {badgeText}
-        </span>
-        <span className="flag-check">{plainLabel}</span>
-      </div>
-
-      <h4 className="flag-title">{title}</h4>
-      <p className="flag-message">{summary}</p>
-
-      {!hideAmount && flag.amount !== null && (
-        <p className="flag-amount">
-          Amount: <strong>{formatMoney(flag.amount)}</strong>
-        </p>
-      )}
-      {hideAmount && (
-        <p className="flag-amount muted">No amount shown — item could not be verified.</p>
-      )}
-
-      <button
-        type="button"
-        className="btn btn-secondary btn-small"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((prev) => !prev)}
-      >
-        {expanded ? "Hide evidence" : "View evidence"}
-      </button>
-
-      {expanded && <EvidencePanel flag={flag} lineItem={lineItem} />}
-    </article>
-  );
-}
-
 export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsScreenProps) {
-  const itemsById = new Map<number, LineItem>();
-  for (const item of bill.line_items) {
-    itemsById.set(item.id, item);
+  const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
+
+  function toggleRow(key: string) {
+    setExpandedRows((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  function handleRowKeyDown(e: KeyboardEvent, key: string) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      toggleRow(key);
+    }
+  }
+
+  const flagsByItem = new Map<number, BillFlag[]>();
+  const billLevelFlags: BillFlag[] = [];
+  for (const flag of bill.flags) {
+    if (flag.line_item_id === null) {
+      billLevelFlags.push(flag);
+    } else {
+      const arr = flagsByItem.get(flag.line_item_id) ?? [];
+      arr.push(flag);
+      flagsByItem.set(flag.line_item_id, arr);
+    }
   }
 
   const overcharges = bill.flags.filter((f) => f.severity === "overcharge");
-  const reviews = bill.flags.filter((f) => f.severity === "review" || f.severity === "info");
-  const unverified = bill.flags.filter((f) => f.severity === "couldnt_verify");
   const genericFlags = bill.flags.filter((f) => f.check === "generic_saving");
   const genericSavingTotal = computeGenericSavingTotal(genericFlags);
+  const staleFlag = bill.flags.find((f) => f.check === "ceiling_price" && isStaleFlag(f));
 
-  const staleCeilingFlag = bill.flags.find((f) => f.check === "ceiling_price" && isStaleFlag(f));
-  const staleReference = staleCeilingFlag?.display?.reference;
+  const totalOverchargeNum = Number(bill.total_possible_overcharge ?? 0);
+  const hasOvercharge = overcharges.length > 0 || totalOverchargeNum > 0;
+  const allUnverified =
+    !hasOvercharge &&
+    bill.line_items.length > 0 &&
+    bill.line_items.every((item) => {
+      const fList = flagsByItem.get(item.id) ?? [];
+      return fList.some((f) => f.severity === "couldnt_verify");
+    });
+
+  const overchargedItemIds = new Set(
+    overcharges.map((f) => f.line_item_id).filter((id): id is number => id !== null),
+  );
+
+  let summaryHeadline = "";
+  let summaryClass = "summary-value-within";
+  let summarySentence = "";
+
+  if (hasOvercharge) {
+    summaryHeadline = formatMoney(bill.total_possible_overcharge ?? "0.00");
+    summaryClass = "summary-value-high";
+    const n = overchargedItemIds.size || overcharges.length;
+    const totalN = bill.line_items.length;
+    summarySentence =
+      overchargedItemIds.size > 0 && totalN > 0
+        ? `${n} of ${totalN} ${totalN === 1 ? "medicine" : "medicines"} ${n === 1 ? "is" : "are"} priced above reference limits.`
+        : `${overcharges.length} billing discrepancy found on this bill.`;
+  } else if (allUnverified || (bill.line_items.length === 0 && bill.couldnt_verify_count > 0)) {
+    summaryHeadline = "We couldn't check this bill";
+    summaryClass = "summary-value-grey";
+    summarySentence =
+      "The bill image was not clear enough to verify prices reliably. No overcharge is reported.";
+  } else {
+    summaryHeadline = "No overcharge found";
+    summaryClass = "summary-value-within";
+    summarySentence =
+      bill.couldnt_verify_count > 0
+        ? `Verified items are within reference limits; ${bill.couldnt_verify_count} item(s) could not be checked.`
+        : "All checked items are within their reference price limits.";
+  }
+
+  const subtitleParts = [bill.shop_name, formatDateLabel(bill.bill_date)].filter(Boolean);
+  const subtitle = subtitleParts.length > 0 ? subtitleParts.join(" · ") : `Bill #${bill.bill_id}`;
+  const checkedDate = formatDateLabel(bill.checked_at ?? bill.created_at);
+
+  const uniqueReferences = Array.from(
+    new Set(
+      bill.flags
+        .map((f) => f.display?.reference)
+        .filter((r): r is string => Boolean(r)),
+    ),
+  );
 
   return (
-    <div className="results-stack">
-      <section className="card" aria-labelledby="summary-heading">
-        <h2 id="summary-heading">Audit Summary — Bill #{bill.bill_id}</h2>
-        <div className="summary-grid">
-          <div className="summary-stat">
-            <span className="stat-label">Total billed</span>
-            <strong className="stat-value">{formatMoney(bill.total_billed)}</strong>
+    <div className="report-sheet">
+      <ReportHeader
+        title="BillGuard price report"
+        subtitle={subtitle}
+        checkedDate={checkedDate}
+        itemsCount={bill.line_items.length}
+      />
+
+      <section className="report-summary" aria-labelledby="summary-heading">
+        <div className="summary-main">
+          <div id="summary-heading" className="summary-label">
+            Possible overcharge
           </div>
-          <div className="summary-stat stat-overcharge">
-            <span className="stat-label">Possible overcharges</span>
-            <strong className="stat-value">{formatMoney(bill.total_possible_overcharge)}</strong>
-          </div>
-          <div className="summary-stat">
-            <span className="stat-label">Couldn&apos;t verify</span>
-            <strong className="stat-value">{bill.couldnt_verify_count} items</strong>
-          </div>
-          {genericFlags.length > 0 && (
-            <div className="summary-stat stat-saving">
-              <span className="stat-label">Possible saving with generics</span>
-              <strong className="stat-value">
-                {genericSavingTotal > 0 ? formatMoney(genericSavingTotal.toFixed(2)) : `${genericFlags.length} item(s)`}
-              </strong>
-            </div>
+          <div className={`summary-value tabular ${summaryClass}`}>{summaryHeadline}</div>
+          <p className="summary-sentence">{summarySentence}</p>
+          {genericFlags.length > 0 && genericSavingTotal > 0 && (
+            <p className="summary-generic">
+              Possible saving with Jan Aushadhi: {formatMoney(genericSavingTotal)}
+            </p>
           )}
         </div>
 
-        {staleCeilingFlag && (
-          <div className="alert alert-warn" role="note">
-            <span aria-hidden="true">⚠</span>{" "}
-            <strong>Reference price date notice:</strong>{" "}
-            {staleReference
-              ? `The ${staleReference} is older than 400 days relative to this bill`
-              : "The NPPA ceiling price list in use is older than 400 days relative to this bill"}
-            , so ceiling-price checks are marked for manual review rather than flagged as
-            overcharges.
-          </div>
-        )}
-
-        <div className="actions-row">
-          <button type="button" className="btn btn-primary" onClick={onDraftComplaint}>
-            Draft complaint
+        <div className="summary-actions no-print">
+          <button type="button" className="btn btn-indigo" onClick={onDraftComplaint}>
+            Write complaint
           </button>
-          <button type="button" className="btn btn-secondary" onClick={onStartOver}>
+          <button type="button" className="btn btn-outline" onClick={() => window.print()}>
+            Download report
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onStartOver}>
             Check another bill
           </button>
         </div>
       </section>
 
-      <section className="card" aria-labelledby="group-overcharge">
-        <h3 id="group-overcharge">
-          <span aria-hidden="true">⚠</span> Possible overcharges ({overcharges.length})
-        </h3>
-        {overcharges.length === 0 ? (
-          <p className="muted">No overcharges detected in verified items.</p>
-        ) : (
-          <div className="flag-list">
-            {overcharges.map((flag) => (
-              <FlagCard
-                key={flag.id}
-                flag={flag}
-                lineItem={flag.line_item_id ? itemsById.get(flag.line_item_id) : undefined}
-                badgeIcon="⚠"
-                badgeText="Possible overcharge"
-                badgeClass="badge-overcharge"
-              />
-            ))}
-          </div>
-        )}
-      </section>
+      {staleFlag && (
+        <div className="notice notice-warn report-banner" role="note">
+          NPPA ceiling price list ({staleFlag.display?.reference ?? "dated 30 Sep 2020"}) is older
+          than 400 days relative to this bill, so ceiling-price checks are shown as Review rather
+          than High.
+        </div>
+      )}
 
-      <section className="card" aria-labelledby="group-review">
-        <h3 id="group-review">
-          <span aria-hidden="true">🔎</span> Please review ({reviews.length})
-        </h3>
-        {reviews.length === 0 ? (
-          <p className="muted">No items require manual review.</p>
-        ) : (
-          <div className="flag-list">
-            {reviews.map((flag) => (
-              <FlagCard
-                key={flag.id}
-                flag={flag}
-                lineItem={flag.line_item_id ? itemsById.get(flag.line_item_id) : undefined}
-                badgeIcon="🔎"
-                badgeText={flag.severity === "info" ? "Generic info" : "Please review"}
-                badgeClass="badge-review"
-              />
-            ))}
-          </div>
-        )}
-      </section>
+      <div className="table-wrap">
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th scope="col">Medicine</th>
+              <th scope="col">You paid</th>
+              <th scope="col">Allowed price</th>
+              <th scope="col">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bill.line_items.map((item) => {
+              const rowKey = `item-${item.id}`;
+              const isExpanded = Boolean(expandedRows[rowKey]);
+              const itemFlags = flagsByItem.get(item.id) ?? [];
+              const overchargeFlag = itemFlags.find((f) => f.severity === "overcharge");
+              const reviewFlag = itemFlags.find((f) => f.severity === "review");
+              const unverifiedFlag = itemFlags.find((f) => f.severity === "couldnt_verify");
+              const genericFlag = itemFlags.find((f) => f.check === "generic_saving");
 
-      <section className="card" aria-labelledby="group-unverified">
-        <h3 id="group-unverified">
-          <span aria-hidden="true">❓</span> Couldn&apos;t verify ({unverified.length})
-        </h3>
-        {unverified.length === 0 ? (
-          <p className="muted">All extracted items were verified.</p>
-        ) : (
-          <div className="flag-list">
-            {unverified.map((flag) => (
-              <FlagCard
-                key={flag.id}
-                flag={flag}
-                lineItem={flag.line_item_id ? itemsById.get(flag.line_item_id) : undefined}
-                badgeIcon="❓"
-                badgeText="Couldn't verify"
-                badgeClass="badge-unverified"
-                hideAmount
-              />
-            ))}
+              const paid = Number(item.unit_price);
+              const { limit, sourceLine, unitLabel } = resolveLimitAndSource(item, itemFlags);
+
+              let badgeClass = "badge-within";
+              let badgeLabel = "Within";
+              if (overchargeFlag) {
+                badgeClass = "badge-high";
+                badgeLabel = overchargeFlag.amount
+                  ? `High (+${formatMoney(overchargeFlag.amount)})`
+                  : "High";
+              } else if (reviewFlag) {
+                badgeClass = "badge-review";
+                badgeLabel = "Review";
+              } else if (unverifiedFlag) {
+                badgeClass = "badge-grey";
+                badgeLabel = "Not checked";
+              }
+
+              const metaParts = [`Qty ${formatQty(item.qty)}`];
+              if (item.batch) metaParts.push(`batch ${item.batch}`);
+              const evidenceFlags = itemFlags.filter((f) => f.check !== "generic_saving");
+
+              return (
+                <Fragment key={rowKey}>
+                  <tr
+                    className={`report-row ${isExpanded ? "report-row-expanded" : ""}`}
+                    tabIndex={0}
+                    role="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleRow(rowKey)}
+                    onKeyDown={(e) => handleRowKeyDown(e, rowKey)}
+                  >
+                    <td className="col-medicine">
+                      <div className="med-name">{item.name}</div>
+                      <div className="med-meta">{metaParts.join(" · ")}</div>
+                    </td>
+                    <td className={`col-paid tabular ${overchargeFlag ? "paid-high" : ""}`}>
+                      <span className="mobile-label">You paid: </span>
+                      {formatMoney(item.unit_price)}
+                    </td>
+                    <td className="col-allowed">
+                      <RangeBar
+                        paid={Number.isNaN(paid) ? null : paid}
+                        limit={unverifiedFlag ? null : limit}
+                        unitLabel={unitLabel}
+                        excessAmount={overchargeFlag?.amount}
+                        statusLabel={badgeLabel}
+                      />
+                      <div className="source-line">{sourceLine}</div>
+                    </td>
+                    <td className="col-result">
+                      <span className={`badge ${badgeClass}`}>{badgeLabel}</span>
+                    </td>
+                  </tr>
+                  <tr className={`evidence-row ${isExpanded ? "evidence-row-open" : ""}`}>
+                    <td colSpan={4}>
+                      <div className="evidence-drawer">
+                        {evidenceFlags.length === 0 ? (
+                          <p className="evidence-clean">
+                            Checked against reference prices — billed within allowed limit.
+                          </p>
+                        ) : (
+                          evidenceFlags.map((flag) => (
+                            <FlagEvidenceBlock
+                              key={flag.id}
+                              flag={flag}
+                              rawText={item.raw_text || item.name}
+                            />
+                          ))
+                        )}
+                        {genericFlag && (
+                          <div className="generic-callout">
+                            <strong>Jan Aushadhi option:</strong>{" "}
+                            {genericFlag.display?.summary ?? genericFlag.message}
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                </Fragment>
+              );
+            })}
+
+            {billLevelFlags.map((flag) => {
+              const rowKey = `flag-${flag.id}`;
+              const isExpanded = Boolean(expandedRows[rowKey]);
+              const badgeClass =
+                flag.severity === "overcharge"
+                  ? "badge-high"
+                  : flag.severity === "review"
+                    ? "badge-review"
+                    : "badge-grey";
+              const badgeLabel =
+                flag.severity === "overcharge"
+                  ? flag.amount
+                    ? `High (+${formatMoney(flag.amount)})`
+                    : "High"
+                  : flag.severity === "review"
+                    ? "Review"
+                    : "Not checked";
+
+              return (
+                <Fragment key={rowKey}>
+                  <tr
+                    className={`report-row ${isExpanded ? "report-row-expanded" : ""}`}
+                    tabIndex={0}
+                    role="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleRow(rowKey)}
+                    onKeyDown={(e) => handleRowKeyDown(e, rowKey)}
+                  >
+                    <td className="col-medicine">
+                      <div className="med-name">Bill total</div>
+                      <div className="med-meta">{getFlagTitle(flag)}</div>
+                    </td>
+                    <td
+                      className={`col-paid tabular ${
+                        flag.severity === "overcharge" ? "paid-high" : ""
+                      }`}
+                    >
+                      <span className="mobile-label">You paid: </span>
+                      {formatMoney(bill.total_billed)}
+                    </td>
+                    <td className="col-allowed">
+                      <div className="source-line">
+                        {flag.display?.summary ?? flag.message}
+                      </div>
+                    </td>
+                    <td className="col-result">
+                      <span className={`badge ${badgeClass}`}>{badgeLabel}</span>
+                    </td>
+                  </tr>
+                  <tr className={`evidence-row ${isExpanded ? "evidence-row-open" : ""}`}>
+                    <td colSpan={4}>
+                      <div className="evidence-drawer">
+                        <FlagEvidenceBlock
+                          flag={flag}
+                          rawText={`Bill total: ${formatMoney(bill.total_billed)}`}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <footer className="report-footer">
+        <div className="report-footer-row">
+          <div>
+            <strong>Reference sources:</strong>{" "}
+            {uniqueReferences.length > 0
+              ? uniqueReferences.join(" · ")
+              : "MRP printed on bill · Indian medicine dataset · NPPA DPCO 2013"}
           </div>
-        )}
-      </section>
+          <div className="tabular">
+            <strong>Total billed:</strong> {formatMoney(bill.total_billed)}
+          </div>
+        </div>
+        <div className="report-legal">Generated by BillGuard. Not legal advice.</div>
+      </footer>
     </div>
   );
 }

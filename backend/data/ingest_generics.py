@@ -42,6 +42,7 @@ _BASE_FORM_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bsuppositor(?:y|ies)\b", re.IGNORECASE), "suppository"),
     (re.compile(r"\brespules?\b", re.IGNORECASE), "respule"),
     (re.compile(r"\bsachets?\b", re.IGNORECASE), "sachet"),
+    (re.compile(r"\bmouthwash(?:es)?\b", re.IGNORECASE), "mouthwash"),
 )
 
 _RELEASE_MODIFIERS: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -60,6 +61,12 @@ _RELEASE_MODIFIERS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 _PHARMACOPOEIA_RE = re.compile(r"\b(?:i\.?p\.?|b\.?p\.?|u\.?s\.?p\.?)\b", re.IGNORECASE)
+_WW_WV_RE = re.compile(r"\b(?:w/w|w/v|v/v|v/w)\b", re.IGNORECASE)
+_PER_UNIT_RE = re.compile(
+    r"(\d+(?:\.\d+)?\s*(?:mcg|µg|ug|mg|gms?|g|ml|l|iu|%))\s+per\s+(\d+(?:\.\d+)?\s*)?(ml|l|g|gm)\b",
+    re.IGNORECASE,
+)
+_STRAY_PER_RE = re.compile(r"\bper\s+(?:ml|l|g|gm)\b", re.IGNORECASE)
 _COUNT_PACK_RE = re.compile(r"^(\d+)\s*'?\s*s$", re.IGNORECASE)
 _MULT_COUNT_RE = re.compile(r"^(\d+)\s*[x*]\s*(\d+)\s*'?\s*s$", re.IGNORECASE)
 _FORM_TO_COUNT_UNIT: dict[str, str] = {
@@ -92,6 +99,12 @@ def parse_generic_name_and_form(raw_name: str) -> tuple[str, str | None, str | N
             cleaned = pat.sub(" ", cleaned)
 
     cleaned = _PHARMACOPOEIA_RE.sub(" ", cleaned)
+    cleaned = _WW_WV_RE.sub(" ", cleaned)
+    cleaned = _PER_UNIT_RE.sub(
+        lambda m: f"{m.group(1).strip()}/{(m.group(2) or '').strip()}{m.group(3).lower()}",
+        cleaned,
+    )
+    cleaned = _STRAY_PER_RE.sub(" ", cleaned)
 
     form: str | None = None
     if base_form is not None:
@@ -104,8 +117,25 @@ def parse_generic_name_and_form(raw_name: str) -> tuple[str, str | None, str | N
     canonical_name, strength = parse_composition_and_strength(sep_norm, strip_dosage_words=True)
     if strength is None:
         strength = parse_strength(sep_norm)
-    final_name = canonical_name or normalise_text(cleaned)
+    final_name = _dedup_ingredient_words(canonical_name or normalise_text(cleaned))
     return final_name, strength, form
+
+
+def _dedup_ingredient_words(name: str) -> str:
+    """Remove repeated ingredient words (e.g. 'diclofenac diclofenac diethylamine 1.16%')."""
+    parts = [p.strip() for p in name.split("+") if p.strip()]
+    cleaned_parts: list[str] = []
+    for part in parts:
+        seen_words: set[str] = set()
+        kept: list[str] = []
+        for tok in part.split():
+            if tok.isalpha() and len(tok) >= 3:
+                if tok in seen_words:
+                    continue
+                seen_words.add(tok)
+            kept.append(tok)
+        cleaned_parts.append(" ".join(kept))
+    return " + ".join(cleaned_parts)
 
 
 def parse_generic_unit_size(

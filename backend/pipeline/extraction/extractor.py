@@ -34,6 +34,7 @@ class ExtractedFooter:
     bill_total: Decimal | None = None
     gst_rate: Decimal | None = None
     bill_date: date | None = None
+    shop_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -96,17 +97,32 @@ def _is_footer_row(text: str) -> bool:
 
 
 def parse_footer(rows: list[OcrRow]) -> ExtractedFooter:
-    """Parse subtotal, GST, discount, grand total, and bill date from OCR rows."""
+    """Parse subtotal, GST, discount, grand total, bill date, and shop name from OCR rows."""
     subtotal: Decimal | None = None
     tax_total: Decimal | None = None
     discount_total: Decimal | None = None
     bill_total: Decimal | None = None
     gst_rate: Decimal | None = None
     bill_date: date | None = None
+    shop_name: str | None = None
+    seen_header = False
 
     for row in rows:
-        text = row.text
+        text = row.text.strip()
         lowered = text.lower()
+        if _is_header_row(text):
+            seen_header = True
+        if (
+            shop_name is None
+            and not seen_header
+            and len(text) >= 4
+            and not _is_footer_row(text)
+            and "bill no" not in lowered
+            and "invoice" not in lowered
+            and _DATE_RE.search(text) is None
+            and any(ch.isalpha() for ch in text)
+        ):
+            shop_name = text[:255]
         if bill_date is None and ("date" in lowered or _DATE_RE.search(text)):
             parsed_d = _parse_bill_date(text)
             if parsed_d is not None:
@@ -141,6 +157,7 @@ def parse_footer(rows: list[OcrRow]) -> ExtractedFooter:
         bill_total=bill_total,
         gst_rate=gst_rate,
         bill_date=bill_date,
+        shop_name=shop_name,
     )
 
 

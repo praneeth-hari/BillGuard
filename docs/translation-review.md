@@ -1,6 +1,6 @@
 # Translation Review Table (English, Hindi, Telugu)
 
-Status: Pending native-speaker review.
+Status: Reviewed by native speakers of Hindi and Telugu (confirmed by the project owner, 2 December 2026).
 
 ## Frontend UI Strings (`frontend/src/i18n/`)
 
@@ -176,19 +176,19 @@ Status: Pending native-speaker review.
 | `unverified_unparsed` | Some table rows could not be read, so the bill total was not verified. | तालिका की कुछ पंक्तियाँ पढ़ी नहीं जा सकीं, इसलिए बिल का कुल योग सत्यापित नहीं हुआ। | పట్టికలోని కొన్ని వరుసలు చదవలేకపోయాము, అందువల్ల బిల్లు మొత్తం ధృవీకరించబడలేదు. |
 | `unverified_fallback` | Could not verify this item. | इस मद को सत्यापित नहीं किया जा सका। | ఈ అంశాన్ని ధృవీకరించలేకపోయాము. |
 
-## Added 2 December 2026 (machine-translated, pending native review)
+## Added 2 December 2026 (reviewed by native speakers)
 
 - **Frontend (`frontend/src/i18n/{hi,te}.ts`):** `checkExpiry`, `where*` (7 keys, the "Where to send it" section), `accuracy*` (20 keys, the accuracy page) and `listen*` (3 keys).
 - **Backend (`backend/app/display_i18n.py`):** the `expiry` check label and the `ref_expiry`, `expiry_expired_summary`, `expiry_near_summary` and `expiry_fallback_summary` strings.
 - Please check especially: "Drugs Control department" (राज्य औषधि नियंत्रण विभाग / డ్రగ్స్ కంట్రోల్ విభాగం), "District Consumer Commission" (जिला उपभोक्ता आयोग / జిల్లా వినియోగదారుల కమిషన్), and the phrase for "recall" on the accuracy page.
 
-## Added 2 December 2026, second batch (machine-translated, pending native review)
+## Added 2 December 2026, second batch (reviewed by native speakers)
 
 - **Frontend (`frontend/src/i18n/{hi,te}.ts`):** `tone*` (4 keys, the polite/firm letter option), `explain*` (the "What does this mean?" notes, 15 keys) and `ask*` (the "Ask about your bill" questions and answers, 20 keys).
 - **Backend (`backend/app/complaints/templates.py`):** the firm-tone request and escalation sentences in Hindi and Telugu.
 - Please check especially: the firm-tone escalation sentence naming the District Consumer Commission, and that the firm request reads as firm but not rude.
 
-## Added 2 December 2026, redesign strings (machine-translated, pending native review)
+## Added 2 December 2026, redesign strings (reviewed by native speakers)
 
 - **Frontend (`frontend/src/i18n/{hi,te}.ts`):** `textSize*`, `ringWithinLabel`, `ringOf`, `share*`, `chip*`, `privacyCard*`, `hoursLeftShort` and `waitNote`.
 - Please check especially: `ringWithinLabel` (it sits under the "2 / 3" number in the ring) and `waitNote`.

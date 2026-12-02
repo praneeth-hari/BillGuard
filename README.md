@@ -145,7 +145,7 @@ Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is da
 ## Web app
 
 - **Price report:** results read like a lab report. Each medicine shows what you paid, the allowed price as a range bar (red above the limit, green within, dashed when it could not be checked) and a High / Within / Not checked badge. Every row shows its source.
-- **Languages:** the full interface is available in English, Hindi and Telugu. Translations are machine-generated and awaiting native review ([`docs/translation-review.md`](docs/translation-review.md)).
+- **Languages:** the full interface is available in English, Hindi and Telugu. Translations were drafted by machine and reviewed by native speakers ([`docs/translation-review.md`](docs/translation-review.md)).
 - **Complaint drafts:** edit and copy the text; BillGuard never sends it. A "Where to send it" section lists the official channels that fit the bill (NPPA helpline for price issues, the state Drugs Control department for an expired pack, the National Consumer Helpline 1915, and the District Consumer Commission).
 - **Plain-language explanations:** each flag has a "What does this mean?" note with what the user can do, written from fixed text (no AI model).
 - **Ask about your bill:** six fixed questions (why flagged, how much back, what could not be checked, how to save, what next, is my bill stored) answered only from the report. It is not a chatbot and cannot make anything up.

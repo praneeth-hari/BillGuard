@@ -423,6 +423,15 @@ def extract_bill_from_ocr(rows: list[OcrRow]) -> ExtractionResult:
     if header_idx is None:
         return ExtractionResult(items=[], unparsed_lines=list(rows), footer=footer)
 
+    # Bills whose columns are not "... Qty Rate Amount" are read by header position instead.
+    from pipeline.extraction.columns import detect_layout, parse_rows_with_layout
+
+    layout = detect_layout(rows, header_idx)
+    if layout is not None and not layout.is_standard:
+        body = rows[header_idx + 1 + layout.header_rows : footer_idx]
+        col_items, col_unparsed = parse_rows_with_layout(body, layout)
+        return ExtractionResult(items=col_items, unparsed_lines=col_unparsed, footer=footer)
+
     items: list[ExtractedLine] = []
     unparsed: list[OcrRow] = []
     line_no = 1

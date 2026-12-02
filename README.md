@@ -23,8 +23,8 @@ Patients in India rarely know whether a pharmacy or hospital bill is fair. Offic
 
 ```mermaid
 flowchart TB
-    B["Browser<br/>React PWA (planned)"]
-    C["Caddy<br/>HTTPS reverse proxy (planned)"]
+    B["Browser<br/>React PWA<br/>EN / HI / TE"]
+    C["Caddy<br/>HTTPS reverse proxy"]
     API["FastAPI API<br/>POST /bills · GET /bills/{id}"]
     R[["Redis queue"]]
     W["Celery worker<br/>OCR → extract → match → rules"]
@@ -49,11 +49,10 @@ flowchart TB
     classDef core fill:#E8F0FD,stroke:#1F5FD1,color:#0F1E3D
     classDef store fill:#EAF7EE,stroke:#2E8B57,color:#0F1E3D
     classDef ai fill:#FFF4E0,stroke:#D98E04,color:#0F1E3D
-    classDef planned fill:#F1F1F1,stroke:#9A9A9A,color:#555555,stroke-dasharray:4 3
     class API,W,BT,R core
     class PG,FS,REF store
     class AI ai
-    class B,C planned
+    class B,C core
 ```
 
 Everything except Caddy runs on a private Docker network. The API, worker, beat, PostgreSQL and Redis are defined in [`deploy/docker-compose.yml`](deploy/docker-compose.yml).
@@ -68,7 +67,7 @@ flowchart TD
     EX --> M["Drug matching<br/>exact, then fuzzy, min score 0.85"]
     M --> RE["Rules engine<br/>5 deterministic checks"]
     RE --> RES["Results with evidence<br/>overcharge / review / couldn't verify"]
-    RES --> CP["Complaint draft EN / HI / TE<br/>user sends it themselves (planned)"]
+    RES --> CP["Complaint draft EN / HI / TE<br/>user sends it themselves"]
 
     EX -. "row could not be parsed" .-> LG["LLM guard + Ollama<br/>validated JSON only"]
     LG -. "valid" .-> M
@@ -103,7 +102,7 @@ Job states recorded for every bill:
 | `above_mrp` | charged unit price > MRP per unit | overcharge | (price − MRP) × qty |
 | `ceiling_price` | medicine is an NPPA scheduled formulation and unit price > ceiling price + allowed GST | overcharge | (price − allowed) × qty |
 | `duplicate` | same medicine, same date, same batch (1-character OCR tolerance) billed twice | review | not counted |
-| `generic_saving` | a cheaper Jan Aushadhi equivalent exists | info | shown as possible saving |
+| `generic_saving` | a cheaper Jan Aushadhi equivalent exists with the same composition, strength, form and unit type (compared per unit) | info | shown as possible saving |
 
 All money is `Decimal`, rounded half-up to 2 places. The total possible overcharge takes the largest price check per line plus arithmetic errors, so one rupee is never counted twice.
 
@@ -130,9 +129,29 @@ Evaluated on **108 synthetic bill images** (`full` set: 6 scenarios × 3 image q
 | False alarms on clean bills | **0 / 12 (0.0%)** |
 | Overall false alarms | **0 / 50 (0.0%)** |
 | Average time per bill | 4.56 s |
-| Backend / Frontend tests | 87 / 5 passing |
+| Backend / Frontend unit / Browser end-to-end tests | 101 / 24 / 3 passing |
 
 Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources). Poor scans remain harder to read (`42.6%`).
+
+## Web app
+
+- **Price report:** results read like a lab report. Each medicine shows what you paid, the allowed price as a range bar (red above the limit, green within, dashed when it could not be checked) and a High / Within / Not checked badge. Every row shows its source.
+- **Languages:** the full interface is available in English, Hindi and Telugu. Translations are machine-generated and awaiting native review ([`docs/translation-review.md`](docs/translation-review.md)).
+- **Complaint drafts:** edit and copy the text; BillGuard never sends it.
+- **Share and save:** a `/bills/<id>` link reopens a result while the bill is still stored (24 h), and "Download report" prints a PDF.
+- **Photo help:** tips plus a quick image-quality check before upload.
+- **Works with poor networks:** uploads made offline are queued on the device and sent when the connection returns.
+- **History on this device:** the last 5 results are kept in `localStorage`; there is no login.
+- **Accessible:** range bars have screen-reader labels; the interface is keyboard-friendly.
+
+### Lighthouse (mobile emulation, 2026-12-02)
+
+| Page | Performance | Accessibility | Best Practices | SEO |
+|---|---:|---:|---:|---:|
+| Upload | 99 | 100 | 100 | 100 |
+| Report | 99 | 100 | 100 | 100 |
+
+Details: [`docs/lighthouse.md`](docs/lighthouse.md).
 
 ## Tech stack
 
@@ -144,8 +163,9 @@ Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is da
 | Reading bills | RapidOCR (ONNX Runtime), Pillow, pdfplumber, pypdfium2 |
 | Matching | rapidfuzz |
 | LLM (optional) | Ollama with `qwen2.5:3b-instruct`, behind a validating guard |
-| Web app (planned) | React, Vite, TypeScript, PWA |
-| Ops | Docker Compose, Caddy (planned) |
+| Web app | React 19, Vite, TypeScript, installable PWA, English / Hindi / Telugu interface, offline upload queue |
+| Testing | pytest, Vitest + Testing Library, Playwright (Chromium), Lighthouse |
+| Ops | Docker Compose, Caddy, GitHub Actions CI, Render demo |
 
 ## Quick start
 
@@ -172,7 +192,17 @@ python -m pipeline.cli check-image ../eval/sample_bills/bill_002.png --db data/r
 
 Each line prints its flags with full evidence, followed by the total possible overcharge.
 
-### 3. Run the full stack with Docker
+### 3. Run the web app
+
+```powershell
+cd frontend
+npm install
+npm run dev      # http://localhost:5173, proxies the API on :8000
+npm test         # unit tests
+npm run test:e2e # Playwright end-to-end tests
+```
+
+### 4. Run the full stack with Docker
 
 ```powershell
 copy .env.example .env
@@ -190,7 +220,7 @@ curl.exe http://localhost:8000/bills/1
 |---|---|---|---|
 | POST | `/bills` | Upload a bill (JPG/PNG/PDF, ≤ 10 MB, rate limited) | ✅ |
 | GET | `/bills/{id}` | Status, line items, flags, totals | ✅ |
-| POST | `/bills/{id}/complaint` | Draft a complaint in `en`, `hi` or `te` | ⏳ |
+| POST | `/bills/{id}/complaint` | Draft a complaint in `en`, `hi` or `te` | ✅ |
 | GET | `/health` | Liveness | ✅ |
 
 Errors returned to clients never include stack traces.
@@ -200,7 +230,7 @@ Errors returned to clients never include stack traces.
 | Source | Used for | Notes |
 |---|---|---|
 | NPPA ceiling prices (DPCO 2013) | `ceiling_price` | Official PDF from nppa.gov.in. The list loaded now is dated 30 Sep 2020, so BillGuard marks these flags as "review" (reference older than 400 days) instead of claiming an amount. |
-| Jan Aushadhi (PMBJP) product list | `generic_saving` | Official list from janaushadhi.gov.in. |
+| Jan Aushadhi (PMBJP) product list | `generic_saving` | Official product list from janaushadhi.gov.in (2,100 priced products loaded). Matched by composition, strength, form and unit type; shown as information, never as an accusation. |
 | [Indian Medicine Dataset](https://github.com/junioralive/Indian-Medicine-Dataset) | brand → composition, strength, pack size, MRP | About 254,000 brands, MIT licence. |
 
 Every flag stores the dataset version and effective date it used. Raw data files live in `backend/data/raw/` and are not committed.
@@ -219,14 +249,15 @@ Every flag stores the dataset version and effective date it used. Raw data files
 | 0 | Design, repository setup | ✅ Done |
 | 1 | Reference data and rules engine | ✅ Done |
 | 2 | OCR, extraction, LLM guard, job pipeline, upload API | ✅ Done |
-| 3 | Web app, complaint drafts (EN/HI/TE) | ⏳ In progress |
-| 4 | Larger test set, evaluation, CI | ⏳ Planned |
-| 5 | Deployment and public demo | ⏳ Planned |
+| 3 | Web app, complaint drafts (EN/HI/TE) | ✅ Done |
+| 4 | Larger test set, evaluation, CI | ✅ Done |
+| 5 | Deployment and public demo | ⏳ In progress |
 | 6 | Report, video, submission | ⏳ Planned |
 
 ## Repository layout
 
 ```text
+frontend/       React + Vite PWA, Vitest and Playwright tests
 backend/
   app/          FastAPI app, routers, storage
   pipeline/     ocr, extraction, matching, rules, llm_guard, cli
@@ -235,14 +266,15 @@ backend/
   tests/
 eval/           synthetic bill generator, sample bills, evaluation results
 deploy/         docker-compose
+render.yaml     one-click demo deployment
 docs/           design.md, build-plan.md
 ```
 
 Design details: [`docs/design.md`](docs/design.md).
 
-## Built with Codex
+## How it was built
 
-BillGuard is being built with OpenAI Codex for the OpenAI × GeeksforGeeks **Build with Codex** hackathon.
+BillGuard was built for the OpenAI × GeeksforGeeks **Build with Codex** hackathon. The design, rules, test set and review of every change are by the author; an AI coding assistant was used to write code from step-by-step prompts, and every step was checked by running the tests, the evaluation and the app itself. The deterministic rules, the synthetic evaluation set and its published thresholds are the evidence that it works, not the assistant.
 
 ## License
 

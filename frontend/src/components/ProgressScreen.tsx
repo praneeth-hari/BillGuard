@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useT } from "../i18n";
 import type { BillStatus } from "../types";
 import { ReportHeader } from "./ReportHeader";
 
@@ -9,24 +10,34 @@ interface ProgressScreenProps {
   onRetry: () => void;
 }
 
-const STAGES: { key: BillStatus; label: string }[] = [
-  { key: "uploaded", label: "Uploaded" },
-  { key: "ocr", label: "Reading bill (OCR)" },
-  { key: "extracting", label: "Extracting line items" },
-  { key: "matching", label: "Matching medicines" },
-  { key: "checking", label: "Running price & arithmetic rules" },
-  { key: "done", label: "Report ready" },
+const STAGE_KEYS: BillStatus[] = [
+  "uploaded",
+  "ocr",
+  "extracting",
+  "matching",
+  "checking",
+  "done",
 ];
 
 function stageIndex(status: BillStatus): number {
   if (status === "queued") return 0;
-  const idx = STAGES.findIndex((s) => s.key === status);
+  const idx = STAGE_KEYS.indexOf(status);
   return idx === -1 ? 0 : idx;
 }
 
 export function ProgressScreen({ billId, status, error, onRetry }: ProgressScreenProps) {
+  const { t } = useT();
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const currentIdx = stageIndex(status);
+
+  const stages: { key: BillStatus; label: string }[] = [
+    { key: "uploaded", label: t.stageUploaded },
+    { key: "ocr", label: t.stageOcr },
+    { key: "extracting", label: t.stageExtracting },
+    { key: "matching", label: t.stageMatching },
+    { key: "checking", label: t.stageChecking },
+    { key: "done", label: t.stageDone },
+  ];
 
   useEffect(() => {
     if (status === "done" || status === "failed") {
@@ -42,39 +53,40 @@ export function ProgressScreen({ billId, status, error, onRetry }: ProgressScree
 
   return (
     <section className="report-sheet" aria-labelledby="progress-heading">
-      <ReportHeader title="BillGuard price report" subtitle={`Checking Bill #${billId}`} />
+      <ReportHeader title={t.reportTitle} subtitle={`${t.checkingBillPrefix}${billId}`} />
 
       <div className="sheet-body">
         {status === "failed" ? (
           <div className="notice notice-high" role="alert">
             <p id="progress-heading">
-              <strong>Check failed:</strong> {error ?? "We could not process this bill file."}
+              <strong>{t.checkFailedLabel}</strong> {error ?? t.checkFailedFallback}
             </p>
             <button type="button" className="btn btn-indigo" onClick={onRetry}>
-              Upload another bill
+              {t.uploadAnotherBill}
             </button>
           </div>
         ) : (
           <>
             <div id="progress-heading" className="progress-meta" aria-live="polite">
               <span>
-                Stage: <strong>{STAGES[currentIdx]?.label ?? status}</strong>
+                {t.stageLabel} <strong>{stages[currentIdx]?.label ?? status}</strong>
               </span>
-              <span className="tabular">Elapsed: {elapsedSeconds}s</span>
+              <span className="tabular">
+                {t.elapsedLabel} {elapsedSeconds}s
+              </span>
             </div>
 
             {elapsedSeconds > 30 && (
               <div className="notice notice-warn" role="status">
-                Still working — reading your bill and checking it against over 250,000 medicines
-                can take up to a minute.
+                {t.longWaitNotice}
               </div>
             )}
 
             <ol className="stage-checklist">
-              {STAGES.map((stage, idx) => {
+              {stages.map((stage, idx) => {
                 const isDone = idx < currentIdx || status === "done";
                 const isCurrent = idx === currentIdx && status !== "done";
-                const stateLabel = isDone ? "Done" : isCurrent ? "Working" : "Pending";
+                const stateLabel = isDone ? t.stateDone : isCurrent ? t.stateWorking : t.statePending;
                 return (
                   <li
                     key={stage.key}

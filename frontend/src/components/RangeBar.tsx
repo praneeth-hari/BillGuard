@@ -1,3 +1,5 @@
+import { formatMoneyInr, useT } from "../i18n";
+
 export interface RangePositions {
   allowedPct: number;
   tickPct: number;
@@ -46,35 +48,37 @@ interface RangeBarProps {
 
 export function formatRupees(value: number | null): string {
   if (value === null || Number.isNaN(value)) return "—";
-  return `₹${value.toFixed(2)}`;
+  return formatMoneyInr(value);
 }
 
 export function RangeBar({
   paid,
   limit,
-  unitLabel = "unit",
+  unitLabel,
   excessAmount,
   statusLabel,
 }: RangeBarProps) {
+  const { t } = useT();
+  const unit = unitLabel ?? t.rangeBarUnitFallback;
   const positions = computeRangePositions(paid, limit);
 
   let ariaLabel = "";
   if (positions === null) {
-    ariaLabel = `You paid ${formatRupees(paid)} per ${unitLabel}. Allowed price unavailable. ${
-      statusLabel ?? "Not checked"
+    ariaLabel = `${t.rangeBarPaidLabel} ${formatRupees(paid)} / ${unit}. ${t.rangeBarNoLimit}. ${
+      statusLabel ?? t.badgeNotChecked
     }.`;
   } else if (positions.isHigh) {
     const diff =
       excessAmount && !Number.isNaN(Number(excessAmount))
-        ? Number(excessAmount).toFixed(2)
-        : (paid! - limit!).toFixed(2);
-    ariaLabel = `You paid ${formatRupees(paid)} per ${unitLabel}. Allowed ${formatRupees(
+        ? formatMoneyInr(excessAmount)
+        : formatMoneyInr(paid! - limit!);
+    ariaLabel = `${t.rangeBarPaidLabel} ${formatRupees(paid)} / ${unit}. ${t.rangeBarAllowedLabel} ${formatRupees(
       limit,
-    )}. High by ₹${diff} per ${unitLabel}.`;
+    )}. ${t.rangeBarOverByLabel} ${diff} / ${unit}.`;
   } else {
-    ariaLabel = `You paid ${formatRupees(paid)} per ${unitLabel}. Allowed ${formatRupees(
+    ariaLabel = `${t.rangeBarPaidLabel} ${formatRupees(paid)} / ${unit}. ${t.rangeBarAllowedLabel} ${formatRupees(
       limit,
-    )}. Within limit.`;
+    )}. ${t.badgeWithin}.`;
   }
 
   if (positions === null) {

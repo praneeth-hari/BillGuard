@@ -1,3 +1,4 @@
+import type { Lang } from "./i18n/types";
 import type { BillResult, ComplaintLanguage, ComplaintResponse } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
@@ -31,8 +32,8 @@ export async function uploadBill(file: File): Promise<{ bill_id: number; status:
   return res.json();
 }
 
-export async function getBill(billId: number): Promise<BillResult> {
-  const res = await fetch(apiUrl(`/bills/${billId}`));
+export async function getBill(billId: number, lang: Lang = "en"): Promise<BillResult> {
+  const res = await fetch(apiUrl(`/bills/${billId}?lang=${lang}`));
   if (!res.ok) {
     throw new Error(await parseError(res));
   }

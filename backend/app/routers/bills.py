@@ -103,7 +103,11 @@ async def upload_bill(
 
 
 @router.get("/{bill_id}")
-def get_bill(bill_id: int, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
+def get_bill(
+    bill_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    lang: Literal["en", "hi", "te"] = "en",
+) -> dict[str, Any]:
     """Return bill audit status, extracted line items, flags with evidence, and totals."""
     bill = db.get(Bill, bill_id)
     if bill is None:
@@ -144,6 +148,7 @@ def get_bill(bill_id: int, db: Annotated[Session, Depends(get_db)]) -> dict[str,
                 amount=flag.amount,
                 evidence=flag.evidence,
                 message=flag.message,
+                lang=lang,
             ),
         }
         for flag in bill.flags

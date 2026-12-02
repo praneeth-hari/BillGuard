@@ -15,6 +15,7 @@ from app.config import settings
 from app.db import get_reference_session
 from app.models import CeilingPrice, Drug, Generic
 from app.routers.bills import router as bills_router
+from pipeline.ocr.engine import warmup_ocr
 from workers.tasks import delete_expired_uploads
 
 _LOGGER = logging.getLogger(__name__)
@@ -31,7 +32,12 @@ def _cleanup_loop(stop_event: threading.Event) -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
-    """Run startup/periodic upload cleanup in inline mode without Celery beat."""
+    """Warm up OCR engine and run startup/periodic upload cleanup in inline mode."""
+    try:
+        warmup_ocr()
+    except (RuntimeError, MemoryError, OSError, ValueError) as exc:
+        _LOGGER.warning("OCR warmup failed: %s", exc)
+
     stop_event = threading.Event()
     cleanup_thread: threading.Thread | None = None
     if settings.TASK_RUNNER == "inline":

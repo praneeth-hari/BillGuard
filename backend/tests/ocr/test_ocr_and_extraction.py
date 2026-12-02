@@ -193,3 +193,61 @@ def test_extract_zeros_number_confidence_when_numeric_split_after_expiry() -> No
     res = extract_bill_from_ocr([header, row])
     assert len(res.items) == 1
     assert res.items[0].number_confidence == 0.0
+
+
+def test_extract_normalizes_shop_name_spacing() -> None:
+    """Shop name normalizes space around hyphens and collapses repeated spaces."""
+    shop = OcrRow(
+        page=1,
+        y_center=20,
+        boxes=[],
+        text="SAMPLE-  Banyan   Health Store",
+        confidence=0.99,
+    )
+    header = OcrRow(page=1, y_center=50, boxes=[], text="Item Qty Rate Amount", confidence=0.99)
+    res = extract_bill_from_ocr([shop, header])
+    assert res.footer.shop_name == "SAMPLE - Banyan Health Store"
+
+
+def test_ocr_concurrent_first_calls_initialize_once_and_retry(monkeypatch) -> None:
+    """Concurrent first OCR calls initialize RapidOCR once under lock and retry failed first calls."""
+    import concurrent.futures
+    import threading
+    import time
+
+    import numpy as np
+
+    from pipeline.ocr import engine
+
+    engine._reset_ocr()
+    init_count = 0
+    call_count = 0
+    count_lock = threading.Lock()
+
+    class FakeRapidOCR:
+        def __init__(self, **_kwargs):
+            nonlocal init_count
+            time.sleep(0.05)
+            with count_lock:
+                init_count += 1
+
+        def __call__(self, _arr):
+            nonlocal call_count
+            with count_lock:
+                call_count += 1
+                n = call_count
+            if n == 1:
+                raise RuntimeError("transient ONNXRuntimeError")
+            return [], None
+
+    monkeypatch.setattr(engine, "RapidOCR", FakeRapidOCR)
+
+    dummy = np.full((32, 32, 3), 255, dtype=np.uint8)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        results = [f.result() for f in [pool.submit(engine._call_ocr_with_retry, dummy) for _ in range(3)]]
+
+    assert all(r == [] for r in results)
+    # Initialized once for the 3 concurrent calls, plus 1 reset/re-init after the simulated first-call failure
+    assert init_count == 2
+    assert call_count == 4
+    engine._reset_ocr()

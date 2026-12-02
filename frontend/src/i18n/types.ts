@@ -1,0 +1,137 @@
+export type Lang = "en" | "hi" | "te";
+
+export interface Messages {
+  // Header & Language Switch
+  langSwitchLabel: string;
+  reportTitle: string;
+  checkedPrefix: string;
+  itemSingular: string;
+  itemPlural: string;
+  readSuffix: string;
+
+  // Upload screen
+  uploadHeading: string;
+  uploadLead: string;
+  dropZoneText: string;
+  takePhoto: string;
+  uploadFile: string;
+  uploading: string;
+  trySampleBill: string;
+  sampleBillError: string;
+  privacyLine: string;
+  wakingUpNotice: string;
+  uploadFailed: string;
+
+  // Photo tips & quality check (Part 2)
+  tipsHeading: string;
+  tipFlat: string;
+  tipLight: string;
+  tipEdges: string;
+  qualityNoticeTitle: string;
+  qualityTooSmall: string;
+  qualityTooDark: string;
+  qualityTooBright: string;
+  qualityBlurry: string;
+  qualityRetake: string;
+  qualityUseAnyway: string;
+
+  // Progress screen
+  checkingBillPrefix: string;
+  checkFailedLabel: string;
+  checkFailedFallback: string;
+  uploadAnotherBill: string;
+  stageLabel: string;
+  elapsedLabel: string;
+  longWaitNotice: string;
+  stageUploaded: string;
+  stageOcr: string;
+  stageExtracting: string;
+  stageMatching: string;
+  stageChecking: string;
+  stageDone: string;
+  stateDone: string;
+  stateWorking: string;
+  statePending: string;
+  couldNotFetchStatus: string;
+
+  // Results screen
+  summaryHeading: string;
+  possibleOvercharge: string;
+  noOverchargeFound: string;
+  needsReviewLabel: string;
+  summaryOverchargeLead: string;
+  summaryUnverifiedSuffix: string;
+  summaryNeedReviewPrefix: string;
+  summaryNeedReviewOne: string;
+  summaryNeedReviewMany: string;
+  summaryAllClean: string;
+  writeComplaint: string;
+  downloadReport: string;
+  janAushadhiNote: string;
+  colMedicine: string;
+  colYouPaid: string;
+  colAllowedPrice: string;
+  colResult: string;
+  qtyPrefix: string;
+  atPrefix: string;
+  noLineItems: string;
+  badgeHigh: string;
+  badgeWithin: string;
+  badgeNotChecked: string;
+  badgeReview: string;
+  sourcePrintedMrp: string;
+  sourceMrpPrefix: string;
+  sourceDatasetMrpPrefix: string;
+  sourceNppa: string;
+  sourceArithmetic: string;
+  sourceNoLimit: string;
+  evidenceClean: string;
+  staleRefNotice: string;
+  evOnYourBill: string;
+  evWhatWeChecked: string;
+  evReference: string;
+  evCalculation: string;
+  evAmount: string;
+  evNotCounted: string;
+  evRuleId: string;
+  billLevelChecksHeading: string;
+  billTotalFallback: string;
+  footerSourcesLabel: string;
+  footerSourcesFallback: string;
+  footerTotalBilled: string;
+  printDisclaimer: string;
+  checkAnotherBill: string;
+  rangeBarNoLimit: string;
+  rangeBarUnitFallback: string;
+  rangeBarPaidLabel: string;
+  rangeBarAllowedLabel: string;
+  rangeBarOverByLabel: string;
+
+  // Check titles fallback
+  checkArithmetic: string;
+  checkAboveMrp: string;
+  checkCeilingPrice: string;
+  checkDuplicate: string;
+  checkGenericSaving: string;
+
+  // Complaint screen
+  complaintSubtitlePrefix: string;
+  complaintHeading: string;
+  backToReport: string;
+  complaintPrivacyNote: string;
+  draftLanguageLabel: string;
+  generatingDraft: string;
+  copyText: string;
+  copied: string;
+  downloadTxt: string;
+  copyError: string;
+  complaintFailed: string;
+
+  // Expired / 404 screen
+  expiredTitle: string;
+  expiredSubtitle: string;
+  expiredHeading: string;
+  expiredDefaultMessage: string;
+  expiredBody: string;
+  checkNewBill: string;
+}

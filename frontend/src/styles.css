@@ -9,7 +9,7 @@ body {
   font-family: var(--font-sans);
   background: var(--color-panel);
   color: var(--color-ink);
-  line-height: 1.5;
+  line-height: 1.58;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -99,11 +99,44 @@ body {
   opacity: 0.92;
 }
 
+.report-header-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+
+.header-lang-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.header-lang-btn {
+  min-height: 36px;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-badge);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: var(--color-header-text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.header-lang-btn-active {
+  background: var(--color-surface);
+  color: var(--color-header);
+  border-color: var(--color-surface);
+}
+
 .report-header-right {
   text-align: right;
   font-size: 0.875rem;
   opacity: 0.95;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .sheet-body {
@@ -121,6 +154,7 @@ body {
   font-family: inherit;
   font-size: 0.95rem;
   font-weight: 500;
+  line-height: 1.4;
   cursor: pointer;
   text-decoration: none;
   border: 1px solid transparent;
@@ -757,5 +791,71 @@ body {
 
   .report-row {
     page-break-inside: avoid;
+  }
+}
+
+/* Photo tips & image quality notice */
+.photo-tips {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-panel);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-report);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.photo-tip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--color-ink);
+}
+
+.photo-tip svg {
+  flex-shrink: 0;
+  color: var(--color-header);
+}
+
+.quality-notice {
+  margin-top: 1rem;
+}
+
+.quality-notice-title {
+  margin: 0 0 0.35rem;
+}
+
+.quality-notice-list {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.quality-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 639px) {
+  .photo-tips {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  .report-header-meta {
+    align-items: flex-start;
+  }
+
+  .report-header-right {
+    text-align: left;
+  }
+
+  .header-lang-btn {
+    min-height: 44px;
+    padding: 0.4rem 0.7rem;
   }
 }

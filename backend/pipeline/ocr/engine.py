@@ -3,12 +3,12 @@
 import gc
 import math
 import os
+import threading
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from statistics import median
 from typing import Any, Literal
@@ -43,14 +43,45 @@ class OcrRow:
     confidence: float
 
 
-@lru_cache(maxsize=1)
+_OCR_INIT_LOCK = threading.Lock()
+_ocr_instance: RapidOCR | None = None
+
+
 def _get_ocr() -> RapidOCR:
-    return RapidOCR(
-        intra_op_num_threads=1,
-        inter_op_num_threads=1,
-        rec_batch_num=1,
-        det_limit_side_len=960,
-    )
+    global _ocr_instance
+    if _ocr_instance is None:
+        with _OCR_INIT_LOCK:
+            if _ocr_instance is None:
+                _ocr_instance = RapidOCR(
+                    intra_op_num_threads=1,
+                    inter_op_num_threads=1,
+                    rec_batch_num=1,
+                    det_limit_side_len=960,
+                )
+    return _ocr_instance
+
+
+def _reset_ocr() -> None:
+    global _ocr_instance
+    with _OCR_INIT_LOCK:
+        _ocr_instance = None
+
+
+def _call_ocr_with_retry(arr: np.ndarray) -> Any:
+    try:
+        raw, _ = _get_ocr()(arr)
+        return raw
+    except (MemoryError, RuntimeError, OSError, ValueError):
+        _reset_ocr()
+        gc.collect()
+        raw, _ = _get_ocr()(arr)
+        return raw
+
+
+def warmup_ocr() -> None:
+    """Initialise and warm up the RapidOCR engine once at startup."""
+    dummy = np.full((64, 64, 3), 255, dtype=np.uint8)
+    _call_ocr_with_retry(dummy)
 
 
 def _to_ocr_boxes(raw_result: list[Any] | None) -> list[OcrBox]:
@@ -171,17 +202,16 @@ def preprocess_image(img: Image.Image, autocontrast: bool = True) -> Image.Image
 
 
 def _run_ocr_on_prepared(prepared: Image.Image, page: int = 1) -> list[OcrRow]:
-    ocr = _get_ocr()
     rgb = prepared.convert("RGB")
     arr = np.array(rgb)
-    raw, _ = ocr(arr)
+    raw = _call_ocr_with_retry(arr)
     del arr
     boxes = _to_ocr_boxes(raw)
     deskewed, changed = deskew_image(rgb, boxes)
     rgb.close()
     if changed:
         arr2 = np.array(deskewed)
-        raw2, _ = ocr(arr2)
+        raw2 = _call_ocr_with_retry(arr2)
         del arr2
         boxes2 = _to_ocr_boxes(raw2)
         if boxes2:

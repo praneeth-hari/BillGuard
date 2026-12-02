@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { ComplaintScreen } from "./components/ComplaintScreen";
 import { ProgressScreen } from "./components/ProgressScreen";
 import { computeRangePositions, RangeBar } from "./components/RangeBar";
 import { ResultsScreen } from "./components/ResultsScreen";
 import { UploadScreen } from "./components/UploadScreen";
+import { I18nProvider } from "./i18n";
+import * as imageQuality from "./lib/imageQuality";
 import type { BillResult } from "./types";
 
 const SAMPLE_BILL: BillResult = {
@@ -161,6 +163,11 @@ const SAMPLE_BILL: BillResult = {
   ],
 };
 
+beforeEach(() => {
+  window.localStorage.clear();
+  document.documentElement.lang = "en";
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -180,7 +187,7 @@ describe("RangeBar", () => {
     render(<RangeBar paid={70.98} limit={55.98} unitLabel="strip" excessAmount="15.00" />);
     expect(
       screen.getByRole("img", {
-        name: "You paid ₹70.98 per strip. Allowed ₹55.98. High by ₹15.00 per strip.",
+        name: "Paid ₹70.98 / strip. allowed ₹55.98. over by ₹15.00 / strip.",
       }),
     ).toBeInTheDocument();
   });
@@ -195,8 +202,8 @@ describe("ResultsScreen", () => {
     expect(screen.getByText("BillGuard price report")).toBeInTheDocument();
     expect(screen.getByText(/SAMPLE - Banyan Health Store/i)).toBeInTheDocument();
     expect(screen.getByText("3 items read")).toBeInTheDocument();
-    expect(screen.getByText("1 of 3 medicines is priced above reference limits.")).toBeInTheDocument();
-    expect(screen.getByText("Possible saving with Jan Aushadhi: ₹35.00")).toBeInTheDocument();
+    expect(screen.getByText(/Potential extra charges found on your bill\./i)).toBeInTheDocument();
+    expect(screen.getByText("Jan Aushadhi generic options could save up to ₹35.00")).toBeInTheDocument();
 
     expect(screen.getByText("High (+₹15.00)")).toBeInTheDocument();
     expect(screen.getByText("Review")).toBeInTheDocument();
@@ -292,13 +299,94 @@ describe("App routing & UploadScreen", () => {
       vi.advanceTimersByTime(10500);
     });
     expect(
-      screen.getByText(/Free demo server is waking up, this can take up to a minute\./i),
+      screen.getByText(/Waking up the server — the first request can take up to 30 seconds\./i),
     ).toBeInTheDocument();
+  });
+
+  it("switches language, updates <html lang>, and refetches the report", async () => {
+    window.history.replaceState(null, "", "/bills/7");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("lang=hi")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              ...SAMPLE_BILL,
+              flags: [
+                {
+                  ...SAMPLE_BILL.flags[0],
+                  display: {
+                    ...SAMPLE_BILL.flags[0].display,
+                    title: "MRP से अधिक शुल्क",
+                  },
+                },
+                ...SAMPLE_BILL.flags.slice(1),
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify(SAMPLE_BILL), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    });
+
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>,
+    );
+    expect(await screen.findByText("Dolo 650mg")).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("en");
+
+    fireEvent.click(screen.getByRole("button", { name: "हिन्दी" }));
+    await waitFor(() => expect(document.documentElement.lang).toBe("hi"));
+    expect(await screen.findByText("BillGuard मूल्य रिपोर्ट")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/bills/7?lang=hi"));
+  });
+
+  it("shows non-blocking quality notice with Retake and Use this photo anyway", async () => {
+    const onUpload = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(imageQuality, "inspectImageFileQuality").mockResolvedValue({
+      tooSmall: false,
+      tooDark: true,
+      tooBright: false,
+      blurry: true,
+      hasIssue: true,
+      details: {
+        width: 800,
+        height: 1000,
+        shortSide: 800,
+        meanLuminance: 40,
+        laplacianVariance: 100,
+      },
+    });
+
+    const { container } = render(
+      <I18nProvider>
+        <UploadScreen onUpload={onUpload} isSubmitting={false} error={null} />
+      </I18nProvider>,
+    );
+    const fileInput = container.querySelector("#bill-file") as HTMLInputElement;
+    const badFile = new File(["img"], "dark-blur.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [badFile] } });
+
+    expect(await screen.findByText("Photo may be hard to read")).toBeInTheDocument();
+    expect(screen.getByText("Photo looks too dark.")).toBeInTheDocument();
+    expect(screen.getByText("Photo looks slightly blurry.")).toBeInTheDocument();
+    expect(onUpload).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Use this photo anyway" }));
+    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(badFile));
   });
 });
 
 describe("ComplaintScreen", () => {
-  it("loads draft and copies it to clipboard when Copy draft is clicked", async () => {
+  it("loads draft and copies it to clipboard when Copy text is clicked", async () => {
     const draftBody = "Dear Sir/Madam, Please review Bill [Bill number].";
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
@@ -320,10 +408,9 @@ describe("ComplaintScreen", () => {
 
     render(<ComplaintScreen billId={7} onBack={vi.fn()} />);
 
-    const textarea = await screen.findByLabelText(/Editable complaint letter/i);
-    await waitFor(() => expect(textarea).toHaveValue(draftBody));
+    expect(await screen.findByText(draftBody)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Copy draft/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Copy text/i }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(draftBody));
     expect(screen.getByRole("button", { name: /^Copied$/i })).toBeInTheDocument();
   });

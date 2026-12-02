@@ -96,6 +96,11 @@ def _is_footer_row(text: str) -> bool:
     return bool(_FOOTER_RE.search(text.strip()))
 
 
+def _normalize_shop_name(raw: str) -> str:
+    spaced = re.sub(r"\s*-\s*", " - ", raw)
+    return re.sub(r"\s+", " ", spaced).strip()
+
+
 def parse_footer(rows: list[OcrRow]) -> ExtractedFooter:
     """Parse subtotal, GST, discount, grand total, bill date, and shop name from OCR rows."""
     subtotal: Decimal | None = None
@@ -122,7 +127,7 @@ def parse_footer(rows: list[OcrRow]) -> ExtractedFooter:
             and _DATE_RE.search(text) is None
             and any(ch.isalpha() for ch in text)
         ):
-            shop_name = text[:255]
+            shop_name = _normalize_shop_name(text)[:255]
         if bill_date is None and ("date" in lowered or _DATE_RE.search(text)):
             parsed_d = _parse_bill_date(text)
             if parsed_d is not None:

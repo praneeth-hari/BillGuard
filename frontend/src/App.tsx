@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { getBill, uploadBill } from "./api";
-import { ComplaintScreen } from "./components/ComplaintScreen";
 import { ProgressScreen } from "./components/ProgressScreen";
 import { ReportHeader } from "./components/ReportHeader";
 import { ResultsScreen } from "./components/ResultsScreen";
 import { UploadScreen } from "./components/UploadScreen";
+import { useT } from "./i18n";
 import type { BillResult, BillStatus } from "./types";
+
+const ComplaintScreen = lazy(() =>
+  import("./components/ComplaintScreen").then((m) => ({ default: m.ComplaintScreen })),
+);
 
 type Screen = "upload" | "progress" | "results" | "complaint" | "expired";
 
@@ -17,6 +21,7 @@ function parseBillIdFromPath(pathname: string): number | null {
 }
 
 export function App() {
+  const { lang, t } = useT();
   const [screen, setScreen] = useState<Screen>("upload");
   const [billId, setBillId] = useState<number | null>(null);
   const [status, setStatus] = useState<BillStatus>("uploaded");
@@ -25,28 +30,31 @@ export function App() {
   const [isWakingUp, setIsWakingUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadBillFromId = useCallback(async (id: number) => {
-    setBillId(id);
-    setError(null);
-    const wakeTimer = window.setTimeout(() => setIsWakingUp(true), 10000);
-    try {
-      const data = await getBill(id);
-      setStatus(data.status);
-      setBill(data);
-      setScreen(data.status === "done" ? "results" : "progress");
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "";
-      if (msg.includes("404") || msg.toLowerCase().includes("not found")) {
-        setScreen("expired");
-      } else {
-        setError(msg || "Could not load bill report.");
-        setScreen("expired");
+  const loadBillFromId = useCallback(
+    async (id: number) => {
+      setBillId(id);
+      setError(null);
+      const wakeTimer = window.setTimeout(() => setIsWakingUp(true), 10000);
+      try {
+        const data = await getBill(id, lang);
+        setStatus(data.status);
+        setBill(data);
+        setScreen(data.status === "done" ? "results" : "progress");
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "";
+        if (msg.includes("404") || msg.toLowerCase().includes("not found")) {
+          setScreen("expired");
+        } else {
+          setError(msg || t.expiredDefaultMessage);
+          setScreen("expired");
+        }
+      } finally {
+        window.clearTimeout(wakeTimer);
+        setIsWakingUp(false);
       }
-    } finally {
-      window.clearTimeout(wakeTimer);
-      setIsWakingUp(false);
-    }
-  }, []);
+    },
+    [lang, t.expiredDefaultMessage],
+  );
 
   useEffect(() => {
     const initialId = parseBillIdFromPath(window.location.pathname);
@@ -71,6 +79,26 @@ export function App() {
   }, [loadBillFromId]);
 
   useEffect(() => {
+    if (screen !== "results" || billId === null) {
+      return;
+    }
+    let cancelled = false;
+    getBill(billId, lang)
+      .then((data) => {
+        if (!cancelled) {
+          setStatus(data.status);
+          setBill(data);
+        }
+      })
+      .catch(() => {
+        // ignore background refetch errors when switching language
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lang, screen, billId]);
+
+  useEffect(() => {
     if (screen !== "progress" || billId === null) {
       return;
     }
@@ -79,7 +107,7 @@ export function App() {
     async function poll() {
       if (billId === null) return;
       try {
-        const data = await getBill(billId);
+        const data = await getBill(billId, lang);
         if (cancelled) return;
         setStatus(data.status);
         setBill(data);
@@ -88,7 +116,7 @@ export function App() {
         }
       } catch (err: unknown) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Could not fetch audit status.");
+          setError(err instanceof Error ? err.message : t.couldNotFetchStatus);
         }
       }
     }
@@ -99,7 +127,7 @@ export function App() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [screen, billId]);
+  }, [screen, billId, lang, t.couldNotFetchStatus]);
 
   async function handleUpload(file: File) {
     setIsSubmitting(true);
@@ -114,7 +142,7 @@ export function App() {
       window.history.pushState(null, "", `/bills/${res.bill_id}`);
       setScreen("progress");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      setError(err instanceof Error ? err.message : t.uploadFailed);
     } finally {
       window.clearTimeout(wakeTimer);
       setIsWakingUp(false);
@@ -136,7 +164,7 @@ export function App() {
       <main className="app-main">
         {isWakingUp && (
           <div className="notice notice-warn no-print" role="status">
-            Free demo server is waking up, this can take up to a minute.
+            {t.wakingUpNotice}
           </div>
         )}
 
@@ -157,23 +185,21 @@ export function App() {
         )}
 
         {screen === "complaint" && bill && (
-          <ComplaintScreen billId={bill.bill_id} onBack={() => setScreen("results")} />
+          <Suspense fallback={null}>
+            <ComplaintScreen billId={bill.bill_id} onBack={() => setScreen("results")} />
+          </Suspense>
         )}
 
         {screen === "expired" && (
           <section className="report-sheet" aria-labelledby="expired-heading">
-            <ReportHeader title="BillGuard price report" />
+            <ReportHeader title={t.expiredTitle} subtitle={t.expiredSubtitle} />
             <div className="sheet-body">
               <div className="notice notice-grey" role="status">
-                <h2 id="expired-heading">Report expired or not found</h2>
-                <p>
-                  {error && !error.includes("404")
-                    ? error
-                    : "This report link has expired or could not be found. Uploaded bills are deleted after 24 hours."}
-                </p>
+                <h2 id="expired-heading">{t.expiredHeading}</h2>
+                <p>{error && !error.includes("404") ? error : t.expiredBody}</p>
               </div>
               <button type="button" className="btn btn-indigo" onClick={handleReset}>
-                Check a new bill
+                {t.checkNewBill}
               </button>
             </div>
           </section>
@@ -181,9 +207,7 @@ export function App() {
       </main>
 
       {screen !== "results" && (
-        <footer className="app-footer no-print">
-          BillGuard checks bills against official reference prices. It is not legal advice.
-        </footer>
+        <footer className="app-footer no-print">{t.printDisclaimer}</footer>
       )}
     </div>
   );

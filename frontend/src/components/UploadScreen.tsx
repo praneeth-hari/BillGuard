@@ -1,5 +1,8 @@
 import { useRef, useState } from "react";
 import type { DragEvent } from "react";
+import { useT } from "../i18n";
+import { inspectImageFileQuality } from "../lib/imageQuality";
+import type { ImageQualityResult } from "../lib/imageQuality";
 import { ReportHeader } from "./ReportHeader";
 
 interface UploadScreenProps {
@@ -9,14 +12,42 @@ interface UploadScreenProps {
 }
 
 export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProps) {
+  const { t } = useT();
   const [localError, setLocalError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [qualityWarning, setQualityWarning] = useState<ImageQualityResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   async function processFile(file: File | null) {
     if (!file) return;
     setLocalError(null);
+    setPendingFile(null);
+    setQualityWarning(null);
+
+    const quality = await inspectImageFileQuality(file);
+    if (quality && quality.hasIssue) {
+      setPendingFile(file);
+      setQualityWarning(quality);
+      return;
+    }
+
+    await onUpload(file);
+  }
+
+  function handleRetake() {
+    setPendingFile(null);
+    setQualityWarning(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (cameraInputRef.current) cameraInputRef.current.value = "";
+  }
+
+  async function handleUseAnyway() {
+    if (!pendingFile) return;
+    const file = pendingFile;
+    setPendingFile(null);
+    setQualityWarning(null);
     await onUpload(file);
   }
 
@@ -29,30 +60,62 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
 
   async function handleSampleBill() {
     setLocalError(null);
+    setPendingFile(null);
+    setQualityWarning(null);
     try {
       const res = await fetch("/sample-bill.png");
       if (!res.ok) {
-        throw new Error("Could not load bundled sample bill.");
+        throw new Error(t.sampleBillError);
       }
       const blob = await res.blob();
       const file = new File([blob], "sample-bill.png", { type: "image/png" });
       await onUpload(file);
     } catch (err: unknown) {
-      setLocalError(err instanceof Error ? err.message : "Could not load sample bill.");
+      setLocalError(err instanceof Error ? err.message : t.sampleBillError);
     }
   }
 
   const displayError = localError ?? error;
 
+  const qualityIssues: string[] = [];
+  if (qualityWarning) {
+    if (qualityWarning.tooSmall) qualityIssues.push(t.qualityTooSmall);
+    if (qualityWarning.tooDark) qualityIssues.push(t.qualityTooDark);
+    if (qualityWarning.tooBright) qualityIssues.push(t.qualityTooBright);
+    if (qualityWarning.blurry) qualityIssues.push(t.qualityBlurry);
+  }
+
   return (
     <section className="report-sheet" aria-labelledby="upload-heading">
-      <ReportHeader title="Check a medicine bill" />
+      <ReportHeader title={t.uploadHeading} />
 
       <div className="sheet-body">
         <p id="upload-heading" className="upload-lead">
-          Upload a pharmacy or hospital bill to compare medicine prices against printed MRP and
-          official government limits.
+          {t.uploadLead}
         </p>
+
+        <ul className="photo-tips" aria-label={t.tipsHeading}>
+          <li className="photo-tip">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <rect x="3" y="6" width="18" height="12" rx="2" />
+              <line x1="7" y1="12" x2="17" y2="12" />
+            </svg>
+            <span>{t.tipFlat}</span>
+          </li>
+          <li className="photo-tip">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+            </svg>
+            <span>{t.tipLight}</span>
+          </li>
+          <li className="photo-tip">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+            </svg>
+            <span>{t.tipEdges}</span>
+          </li>
+        </ul>
 
         <div
           className={`drop-zone ${isDragging ? "drop-zone-active" : ""}`}
@@ -63,15 +126,14 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
         >
-          <p className="drop-zone-text">
-            Drop a bill photo or PDF here (JPEG, PNG, PDF, max 10 MB)
-          </p>
+          <p className="drop-zone-text">{t.dropZoneText}</p>
 
           <input
             ref={fileInputRef}
             id="bill-file"
             className="sr-only"
             type="file"
+            aria-label={t.uploadFile}
             accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
             onChange={(e) => void processFile(e.target.files?.[0] ?? null)}
           />
@@ -80,6 +142,7 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
             id="bill-camera"
             className="sr-only"
             type="file"
+            aria-label={t.takePhoto}
             accept="image/*"
             capture="environment"
             onChange={(e) => void processFile(e.target.files?.[0] ?? null)}
@@ -92,7 +155,7 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
               disabled={isSubmitting}
               onClick={() => cameraInputRef.current?.click()}
             >
-              Take photo
+              {t.takePhoto}
             </button>
             <button
               type="button"
@@ -100,21 +163,45 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
               disabled={isSubmitting}
               onClick={() => fileInputRef.current?.click()}
             >
-              {isSubmitting ? "Uploading…" : "Upload PDF or image"}
+              {isSubmitting ? t.uploading : t.uploadFile}
             </button>
           </div>
 
-          <div className="sample-link-wrap">
-            <button
-              type="button"
-              className="btn-link"
-              disabled={isSubmitting}
-              onClick={handleSampleBill}
-            >
-              Try a sample bill
-            </button>
-          </div>
+          <button
+            type="button"
+            className="sample-link"
+            disabled={isSubmitting}
+            onClick={() => void handleSampleBill()}
+          >
+            {t.trySampleBill}
+          </button>
         </div>
+
+        {qualityWarning && pendingFile && (
+          <div className="notice notice-warn quality-notice" role="alert">
+            <p className="quality-notice-title">
+              <strong>{t.qualityNoticeTitle}</strong>
+            </p>
+            <ul className="quality-notice-list">
+              {qualityIssues.map((issue) => (
+                <li key={issue}>{issue}</li>
+              ))}
+            </ul>
+            <div className="quality-notice-actions">
+              <button type="button" className="btn btn-outline" onClick={handleRetake}>
+                {t.qualityRetake}
+              </button>
+              <button
+                type="button"
+                className="btn btn-indigo"
+                disabled={isSubmitting}
+                onClick={() => void handleUseAnyway()}
+              >
+                {t.qualityUseAnyway}
+              </button>
+            </div>
+          </div>
+        )}
 
         {displayError && (
           <div className="notice notice-high" role="alert">
@@ -122,10 +209,7 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
           </div>
         )}
 
-        <p className="privacy-line" role="note">
-          Uploaded files are automatically deleted after 24 hours. BillGuard never sends
-          complaints for you.
-        </p>
+        <p className="privacy-line">{t.privacyLine}</p>
       </div>
     </section>
   );

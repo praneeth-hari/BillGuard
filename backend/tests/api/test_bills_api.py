@@ -228,3 +228,40 @@ def test_delete_expired_uploads_removes_expired_and_keeps_fresh(
         assert s.get(Bill, fresh_id) is not None
         assert s.scalars(select(LineItem)).all() == []
         assert s.scalars(select(Flag)).all() == []
+
+
+def test_get_bill_localized_display(test_env: sessionmaker[Session]) -> None:
+    """GET /bills/{id}?lang=en|hi|te returns flag.display in the requested language."""
+    with test_env() as s:
+        bill = Bill(
+            status="done",
+            file_key="dummy.png",
+            file_sha256="d" * 64,
+            expires_at=datetime.now(UTC) + timedelta(hours=24),
+        )
+        bill.flags.append(
+            Flag(
+                check="above_mrp",
+                severity="overcharge",
+                amount=Decimal("30.00"),
+                evidence={"values_compared": {"unit_price": "70.98", "mrp": "55.98", "qty": "2"}},
+                confidence=0.98,
+                message="above mrp",
+            )
+        )
+        s.add(bill)
+        s.commit()
+        bill_id = bill.id
+
+    client = TestClient(app)
+    res_en = client.get(f"/bills/{bill_id}?lang=en")
+    res_hi = client.get(f"/bills/{bill_id}?lang=hi")
+    res_te = client.get(f"/bills/{bill_id}?lang=te")
+    assert res_en.status_code == 200
+    assert res_hi.status_code == 200
+    assert res_te.status_code == 200
+    assert res_en.json()["flags"][0]["display"]["title"] == "Charged above MRP"
+    assert res_hi.json()["flags"][0]["display"]["title"] == "MRP से अधिक शुल्क"
+    assert res_te.json()["flags"][0]["display"]["title"] == "MRP కంటే ఎక్కువ వసూలు"
+    assert "₹30.00" in res_hi.json()["flags"][0]["display"]["calculation"]
+    assert "₹30.00" in res_te.json()["flags"][0]["display"]["calculation"]

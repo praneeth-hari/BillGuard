@@ -1,5 +1,7 @@
 import { Fragment, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { formatMoneyInr, useT } from "../i18n";
+import type { Messages } from "../i18n";
 import type { BillFlag, BillResult, LineItem } from "../types";
 import { RangeBar } from "./RangeBar";
 import { ReportHeader } from "./ReportHeader";
@@ -8,21 +10,6 @@ interface ResultsScreenProps {
   bill: BillResult;
   onDraftComplaint: () => void;
   onStartOver: () => void;
-}
-
-const FALLBACK_LABELS: Record<string, string> = {
-  arithmetic: "Calculation error",
-  above_mrp: "Charged above MRP",
-  ceiling_price: "Above government ceiling price",
-  duplicate: "Possible duplicate item",
-  generic_saving: "Cheaper generic available",
-};
-
-function formatMoney(value: string | number | null | undefined): string {
-  if (value === null || value === undefined || value === "") return "—";
-  const num = Number(value);
-  if (Number.isNaN(num)) return `₹${value}`;
-  return `₹${num.toFixed(2)}`;
 }
 
 function formatQty(value: string): string {
@@ -42,8 +29,22 @@ function formatDateLabel(iso: string | null | undefined): string | null {
   });
 }
 
-function getFlagTitle(flag: BillFlag): string {
-  return flag.display?.title ?? FALLBACK_LABELS[flag.check] ?? flag.check;
+function getFlagTitle(flag: BillFlag, t: Messages): string {
+  if (flag.display?.title) return flag.display.title;
+  switch (flag.check) {
+    case "arithmetic":
+      return t.checkArithmetic;
+    case "above_mrp":
+      return t.checkAboveMrp;
+    case "ceiling_price":
+      return t.checkCeilingPrice;
+    case "duplicate":
+      return t.checkDuplicate;
+    case "generic_saving":
+      return t.checkGenericSaving;
+    default:
+      return flag.check;
+  }
 }
 
 function isStaleFlag(flag: BillFlag): boolean {
@@ -72,6 +73,7 @@ function computeGenericSavingTotal(flags: BillFlag[]): number {
 function resolveLimitAndSource(
   item: LineItem,
   itemFlags: BillFlag[],
+  t: Messages,
 ): { limit: number | null; sourceLine: string; unitLabel: string } {
   const overchargeFlag = itemFlags.find((f) => f.severity === "overcharge");
   const reviewFlag = itemFlags.find((f) => f.severity === "review");
@@ -86,20 +88,23 @@ function resolveLimitAndSource(
     limit = Number(vc.mrp);
   }
 
-  let sourceLine = "Reference price unavailable";
+  let sourceLine = t.sourceNoLimit;
   if (limit !== null && !Number.isNaN(limit)) {
-    const refText = primary?.display?.reference ?? "MRP printed on bill";
-    const shortRef = refText.toLowerCase().includes("nppa")
-      ? `NPPA limit ₹${limit.toFixed(2)}`
-      : refText.toLowerCase().includes("indian medicine")
-        ? `Dataset MRP ₹${limit.toFixed(2)}`
-        : `MRP ₹${limit.toFixed(2)}, printed on bill`;
-    sourceLine = shortRef;
+    const refText = primary?.display?.reference ?? t.sourcePrintedMrp;
+    const refLower = refText.toLowerCase();
+    const formattedLimit = formatMoneyInr(limit);
+    if (refLower.includes("nppa")) {
+      sourceLine = `${t.sourceNppa} · ${formattedLimit}`;
+    } else if (refLower.includes("indian medicine") || refLower.includes("डेटासेट") || refLower.includes("డేటాసెట్")) {
+      sourceLine = `${t.sourceDatasetMrpPrefix} ${formattedLimit}`;
+    } else {
+      sourceLine = `${t.sourceMrpPrefix} ${formattedLimit} · ${t.sourcePrintedMrp}`;
+    }
   } else if (primary?.display?.reference) {
     sourceLine = primary.display.reference;
   }
 
-  return { limit, sourceLine, unitLabel: "unit" };
+  return { limit, sourceLine, unitLabel: t.rangeBarUnitFallback };
 }
 
 function FlagEvidenceBlock({
@@ -109,65 +114,61 @@ function FlagEvidenceBlock({
   flag: BillFlag;
   rawText: string;
 }) {
-  const title = getFlagTitle(flag);
+  const { t } = useT();
+  const title = getFlagTitle(flag, t);
   const summary = flag.display?.summary ?? flag.message;
-  const reference = flag.display?.reference ?? "Reference check";
+  const reference = flag.display?.reference ?? t.sourceNoLimit;
   const calculation =
     flag.display?.calculation ??
     (flag.severity === "couldnt_verify" || flag.severity === "review" || flag.amount === null
-      ? "Not counted"
-      : formatMoney(flag.amount));
+      ? t.evNotCounted
+      : formatMoneyInr(flag.amount));
   const amountText =
     flag.severity === "couldnt_verify" || flag.severity === "review"
-      ? "Not counted"
+      ? t.evNotCounted
       : (flag.display?.amount_text ??
-        (flag.amount !== null ? formatMoney(flag.amount) : "Not counted"));
-  const compared = flag.display?.values_compared ?? [];
+        (flag.amount !== null ? formatMoneyInr(flag.amount) : t.evNotCounted));
 
   return (
     <div className="evidence-block">
       {isStaleFlag(flag) && (
         <div className="notice notice-warn" role="note">
-          Reference price list is older than 400 days relative to this bill, so this item is marked
-          for manual review.
+          {t.staleRefNotice}
         </div>
       )}
       <dl className="evidence-dl">
         <div className="evidence-pair">
-          <dt>On your bill</dt>
+          <dt>{t.evOnYourBill}</dt>
           <dd>{rawText}</dd>
         </div>
         <div className="evidence-pair">
-          <dt>What we checked</dt>
+          <dt>{t.evWhatWeChecked}</dt>
           <dd>
             <strong>{title}</strong> — {summary}
           </dd>
         </div>
         <div className="evidence-pair">
-          <dt>Reference</dt>
+          <dt>{t.evReference}</dt>
           <dd>{reference}</dd>
         </div>
         <div className="evidence-pair">
-          <dt>Calculation</dt>
+          <dt>{t.evCalculation}</dt>
           <dd className="tabular">{calculation}</dd>
         </div>
         <div className="evidence-pair">
-          <dt>Amount</dt>
+          <dt>{t.evAmount}</dt>
           <dd className="tabular">{amountText}</dd>
         </div>
-        {compared.map((entry) => (
-          <div key={entry.key} className="evidence-pair">
-            <dt>{entry.label}</dt>
-            <dd className="tabular">{entry.value}</dd>
-          </div>
-        ))}
       </dl>
-      <div className="rule-id-line">Rule id: {flag.check}</div>
+      <div className="rule-id-line">
+        {t.evRuleId} {flag.check}
+      </div>
     </div>
   );
 }
 
 export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsScreenProps) {
+  const { t } = useT();
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
   function toggleRow(key: string) {
@@ -187,9 +188,9 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
     if (flag.line_item_id === null) {
       billLevelFlags.push(flag);
     } else {
-      const arr = flagsByItem.get(flag.line_item_id) ?? [];
-      arr.push(flag);
-      flagsByItem.set(flag.line_item_id, arr);
+      const list = flagsByItem.get(flag.line_item_id) ?? [];
+      list.push(flag);
+      flagsByItem.set(flag.line_item_id, list);
     }
   }
 
@@ -208,39 +209,34 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
       return fList.some((f) => f.severity === "couldnt_verify");
     });
 
-  const overchargedItemIds = new Set(
-    overcharges.map((f) => f.line_item_id).filter((id): id is number => id !== null),
-  );
-
   let summaryHeadline = "";
   let summaryClass = "summary-value-within";
   let summarySentence = "";
 
   if (hasOvercharge) {
-    summaryHeadline = formatMoney(bill.total_possible_overcharge ?? "0.00");
+    summaryHeadline = formatMoneyInr(bill.total_possible_overcharge ?? "0.00");
     summaryClass = "summary-value-high";
-    const n = overchargedItemIds.size || overcharges.length;
-    const totalN = bill.line_items.length;
     summarySentence =
-      overchargedItemIds.size > 0 && totalN > 0
-        ? `${n} of ${totalN} ${totalN === 1 ? "medicine" : "medicines"} ${n === 1 ? "is" : "are"} priced above reference limits.`
-        : `${overcharges.length} billing discrepancy found on this bill.`;
+      bill.couldnt_verify_count > 0
+        ? `${t.summaryOverchargeLead} ${bill.couldnt_verify_count} ${t.summaryUnverifiedSuffix}`
+        : t.summaryOverchargeLead;
   } else if (allUnverified || (bill.line_items.length === 0 && bill.couldnt_verify_count > 0)) {
-    summaryHeadline = "We couldn't check this bill";
+    summaryHeadline = t.needsReviewLabel;
     summaryClass = "summary-value-grey";
-    summarySentence =
-      "The bill image was not clear enough to verify prices reliably. No overcharge is reported.";
+    summarySentence = `${bill.couldnt_verify_count} ${t.summaryUnverifiedSuffix}`;
   } else {
-    summaryHeadline = "No overcharge found";
+    summaryHeadline = t.noOverchargeFound;
     summaryClass = "summary-value-within";
     summarySentence =
       bill.couldnt_verify_count > 0
-        ? `Verified items are within reference limits; ${bill.couldnt_verify_count} item(s) could not be checked.`
-        : "All checked items are within their reference price limits.";
+        ? `${t.summaryNeedReviewPrefix} ${
+            bill.couldnt_verify_count === 1 ? t.summaryNeedReviewOne : `${bill.couldnt_verify_count} ${t.summaryNeedReviewMany}`
+          }`
+        : t.summaryAllClean;
   }
 
   const subtitleParts = [bill.shop_name, formatDateLabel(bill.bill_date)].filter(Boolean);
-  const subtitle = subtitleParts.length > 0 ? subtitleParts.join(" · ") : `Bill #${bill.bill_id}`;
+  const subtitle = subtitleParts.length > 0 ? subtitleParts.join(" · ") : `#${bill.bill_id}`;
   const checkedDate = formatDateLabel(bill.checked_at ?? bill.created_at);
 
   const uniqueReferences = Array.from(
@@ -254,7 +250,7 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
   return (
     <div className="report-sheet">
       <ReportHeader
-        title="BillGuard price report"
+        title={t.reportTitle}
         subtitle={subtitle}
         checkedDate={checkedDate}
         itemsCount={bill.line_items.length}
@@ -263,35 +259,33 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
       <section className="report-summary" aria-labelledby="summary-heading">
         <div className="summary-main">
           <div id="summary-heading" className="summary-label">
-            Possible overcharge
+            {t.possibleOvercharge}
           </div>
           <div className={`summary-value tabular ${summaryClass}`}>{summaryHeadline}</div>
           <p className="summary-sentence">{summarySentence}</p>
           {genericFlags.length > 0 && genericSavingTotal > 0 && (
             <p className="summary-generic">
-              Possible saving with Jan Aushadhi: {formatMoney(genericSavingTotal)}
+              {t.janAushadhiNote} {formatMoneyInr(genericSavingTotal)}
             </p>
           )}
         </div>
 
         <div className="summary-actions no-print">
           <button type="button" className="btn btn-indigo" onClick={onDraftComplaint}>
-            Write complaint
+            {t.writeComplaint}
           </button>
           <button type="button" className="btn btn-outline" onClick={() => window.print()}>
-            Download report
+            {t.downloadReport}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onStartOver}>
-            Check another bill
+            {t.checkAnotherBill}
           </button>
         </div>
       </section>
 
       {staleFlag && (
         <div className="notice notice-warn report-banner" role="note">
-          NPPA ceiling price list ({staleFlag.display?.reference ?? "dated 30 Sep 2020"}) is older
-          than 400 days relative to this bill, so ceiling-price checks are shown as Review rather
-          than High.
+          {t.staleRefNotice}
         </div>
       )}
 
@@ -299,13 +293,18 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
         <table className="report-table">
           <thead>
             <tr>
-              <th scope="col">Medicine</th>
-              <th scope="col">You paid</th>
-              <th scope="col">Allowed price</th>
-              <th scope="col">Result</th>
+              <th scope="col">{t.colMedicine}</th>
+              <th scope="col">{t.colYouPaid}</th>
+              <th scope="col">{t.colAllowedPrice}</th>
+              <th scope="col">{t.colResult}</th>
             </tr>
           </thead>
           <tbody>
+            {bill.line_items.length === 0 && (
+              <tr>
+                <td colSpan={4}>{t.noLineItems}</td>
+              </tr>
+            )}
             {bill.line_items.map((item) => {
               const rowKey = `item-${item.id}`;
               const isExpanded = Boolean(expandedRows[rowKey]);
@@ -316,25 +315,25 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
               const genericFlag = itemFlags.find((f) => f.check === "generic_saving");
 
               const paid = Number(item.unit_price);
-              const { limit, sourceLine, unitLabel } = resolveLimitAndSource(item, itemFlags);
+              const { limit, sourceLine, unitLabel } = resolveLimitAndSource(item, itemFlags, t);
 
               let badgeClass = "badge-within";
-              let badgeLabel = "Within";
+              let badgeLabel = t.badgeWithin;
               if (overchargeFlag) {
                 badgeClass = "badge-high";
                 badgeLabel = overchargeFlag.amount
-                  ? `High (+${formatMoney(overchargeFlag.amount)})`
-                  : "High";
+                  ? `${t.badgeHigh} (+${formatMoneyInr(overchargeFlag.amount)})`
+                  : t.badgeHigh;
               } else if (reviewFlag) {
                 badgeClass = "badge-review";
-                badgeLabel = "Review";
+                badgeLabel = t.badgeReview;
               } else if (unverifiedFlag) {
                 badgeClass = "badge-grey";
-                badgeLabel = "Not checked";
+                badgeLabel = t.badgeNotChecked;
               }
 
-              const metaParts = [`Qty ${formatQty(item.qty)}`];
-              if (item.batch) metaParts.push(`batch ${item.batch}`);
+              const metaParts = [`${t.qtyPrefix} ${formatQty(item.qty)}`];
+              if (item.batch) metaParts.push(item.batch);
               const evidenceFlags = itemFlags.filter((f) => f.check !== "generic_saving");
 
               return (
@@ -352,8 +351,8 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
                       <div className="med-meta">{metaParts.join(" · ")}</div>
                     </td>
                     <td className={`col-paid tabular ${overchargeFlag ? "paid-high" : ""}`}>
-                      <span className="mobile-label">You paid: </span>
-                      {formatMoney(item.unit_price)}
+                      <span className="mobile-label">{t.colYouPaid}: </span>
+                      {formatMoneyInr(item.unit_price)}
                     </td>
                     <td className="col-allowed">
                       <RangeBar
@@ -373,9 +372,7 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
                     <td colSpan={4}>
                       <div className="evidence-drawer">
                         {evidenceFlags.length === 0 ? (
-                          <p className="evidence-clean">
-                            Checked against reference prices — billed within allowed limit.
-                          </p>
+                          <p className="evidence-clean">{t.evidenceClean}</p>
                         ) : (
                           evidenceFlags.map((flag) => (
                             <FlagEvidenceBlock
@@ -387,7 +384,7 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
                         )}
                         {genericFlag && (
                           <div className="generic-callout">
-                            <strong>Jan Aushadhi option:</strong>{" "}
+                            <strong>{t.checkGenericSaving}:</strong>{" "}
                             {genericFlag.display?.summary ?? genericFlag.message}
                           </div>
                         )}
@@ -410,11 +407,11 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
               const badgeLabel =
                 flag.severity === "overcharge"
                   ? flag.amount
-                    ? `High (+${formatMoney(flag.amount)})`
-                    : "High"
+                    ? `${t.badgeHigh} (+${formatMoneyInr(flag.amount)})`
+                    : t.badgeHigh
                   : flag.severity === "review"
-                    ? "Review"
-                    : "Not checked";
+                    ? t.badgeReview
+                    : t.badgeNotChecked;
 
               return (
                 <Fragment key={rowKey}>
@@ -427,16 +424,16 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
                     onKeyDown={(e) => handleRowKeyDown(e, rowKey)}
                   >
                     <td className="col-medicine">
-                      <div className="med-name">Bill total</div>
-                      <div className="med-meta">{getFlagTitle(flag)}</div>
+                      <div className="med-name">{t.billTotalFallback}</div>
+                      <div className="med-meta">{getFlagTitle(flag, t)}</div>
                     </td>
                     <td
                       className={`col-paid tabular ${
                         flag.severity === "overcharge" ? "paid-high" : ""
                       }`}
                     >
-                      <span className="mobile-label">You paid: </span>
-                      {formatMoney(bill.total_billed)}
+                      <span className="mobile-label">{t.colYouPaid}: </span>
+                      {formatMoneyInr(bill.total_billed)}
                     </td>
                     <td className="col-allowed">
                       <div className="source-line">
@@ -452,7 +449,7 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
                       <div className="evidence-drawer">
                         <FlagEvidenceBlock
                           flag={flag}
-                          rawText={`Bill total: ${formatMoney(bill.total_billed)}`}
+                          rawText={`${t.billTotalFallback}: ${formatMoneyInr(bill.total_billed)}`}
                         />
                       </div>
                     </td>
@@ -467,16 +464,14 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
       <footer className="report-footer">
         <div className="report-footer-row">
           <div>
-            <strong>Reference sources:</strong>{" "}
-            {uniqueReferences.length > 0
-              ? uniqueReferences.join(" · ")
-              : "MRP printed on bill · Indian medicine dataset · NPPA DPCO 2013"}
+            <strong>{t.footerSourcesLabel}</strong>{" "}
+            {uniqueReferences.length > 0 ? uniqueReferences.join(" · ") : t.footerSourcesFallback}
           </div>
           <div className="tabular">
-            <strong>Total billed:</strong> {formatMoney(bill.total_billed)}
+            <strong>{t.footerTotalBilled}</strong> {formatMoneyInr(bill.total_billed)}
           </div>
         </div>
-        <div className="report-legal">Generated by BillGuard. Not legal advice.</div>
+        <div className="report-legal">{t.printDisclaimer}</div>
       </footer>
     </div>
   );

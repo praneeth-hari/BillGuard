@@ -6,13 +6,9 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-CHECK_LABELS: dict[str, str] = {
-    "arithmetic": "Calculation error",
-    "above_mrp": "Charged above MRP",
-    "ceiling_price": "Above government ceiling price",
-    "duplicate": "Possible duplicate item",
-    "generic_saving": "Cheaper generic available",
-}
+from app.display_i18n import CHECK_LABELS_I18N, DISPLAY_STRINGS, SupportedLang, normalize_lang
+
+CHECK_LABELS: dict[str, str] = CHECK_LABELS_I18N["en"]
 
 VALUES_COMPARED_LABELS: dict[str, str] = {
     "mrp": "MRP",
@@ -94,9 +90,11 @@ def format_compared_entries(values_compared: dict[str, Any]) -> list[dict[str, s
     return entries
 
 
-def get_check_label(check: str) -> str:
+def get_check_label(check: str, lang: str = "en") -> str:
     """Return the plain-language label for a rule check code."""
-    return CHECK_LABELS.get(check, check.replace("_", " ").capitalize())
+    norm = normalize_lang(lang)
+    labels = CHECK_LABELS_I18N[norm]
+    return labels.get(check, CHECK_LABELS.get(check, check.replace("_", " ").capitalize()))
 
 
 def _fmt_rs(value: Any) -> str | None:
@@ -131,30 +129,34 @@ def _fmt_date(value: Any) -> str | None:
         return str(value)
 
 
-def _format_source_reference(evidence: dict[str, Any], default: str) -> str:
+def _format_source_reference(
+    evidence: dict[str, Any], default: str, lang: SupportedLang = "en"
+) -> str:
+    s = DISPLAY_STRINGS[lang]
     source_version = evidence.get("source_version")
     if not source_version:
         return default
     sv = str(source_version)
     if sv.startswith("imd"):
-        return f"Indian medicine dataset ({sv})"
+        return s["ref_imd"].format(sv=sv)
     if sv.startswith(("pmbjp", "jan")):
-        return f"Jan Aushadhi (PMBJP) generic list ({sv})"
+        return s["ref_jan_aushadhi"].format(sv=sv)
     if sv.startswith("nppa"):
-        return _format_nppa_reference(evidence)
+        return _format_nppa_reference(evidence, lang=lang)
     return f"{default} ({sv})"
 
 
-def _format_nppa_reference(evidence: dict[str, Any]) -> str:
+def _format_nppa_reference(evidence: dict[str, Any], lang: SupportedLang = "en") -> str:
+    s = DISPLAY_STRINGS[lang]
     order_no = evidence.get("order_no")
     eff_date = _fmt_date(evidence.get("effective_date"))
     source_version = evidence.get("source_version")
 
-    parts = ["NPPA ceiling price list"]
+    parts = [s["ref_nppa"]]
     if order_no:
-        parts.append(f"order {order_no}")
+        parts.append(s["ref_nppa_order"].format(order_no=order_no))
     if eff_date:
-        parts.append(f"effective {eff_date}")
+        parts.append(s["ref_nppa_effective"].format(eff_date=eff_date))
     elif source_version:
         parts.append(f"({source_version})")
     return ", ".join(parts)
@@ -177,30 +179,33 @@ def build_flag_display(
     amount: Decimal | str | None,
     evidence: dict[str, Any] | None,
     message: str = "",
+    lang: str = "en",
 ) -> dict[str, Any]:
     """Build consistent human-readable display fields for a stored or evaluated flag."""
+    norm = normalize_lang(lang)
+    s = DISPLAY_STRINGS[norm]
     ev = evidence or {}
     vc: dict[str, Any] = ev.get("values_compared") if isinstance(ev.get("values_compared"), dict) else {}
-    title = get_check_label(check)
+    title = get_check_label(check, lang=norm)
     stale = is_stale_reference(ev)
     compared_entries = format_compared_entries(vc)
 
     amount_text = (
-        "Not counted"
+        s["not_counted"]
         if severity in ("review", "couldnt_verify") or amount is None
-        else (_fmt_rs(amount) or "Not counted")
+        else (_fmt_rs(amount) or s["not_counted"])
     )
 
     if severity == "couldnt_verify":
-        summary = _build_couldnt_verify_summary(check, vc, message)
-        reference = _default_reference_for_check(check, ev)
-        calculation = "Not calculated (could not verify)"
+        summary = _build_couldnt_verify_summary(check, vc, message, lang=norm)
+        reference = _default_reference_for_check(check, ev, lang=norm)
+        calculation = s["not_calculated_unverified"]
         return {
             "title": title,
             "summary": summary,
             "reference": reference,
             "calculation": calculation,
-            "amount_text": "Not counted",
+            "amount_text": s["not_counted"],
             "stale": stale,
             "values_compared": compared_entries,
         }
@@ -209,18 +214,17 @@ def build_flag_display(
         unit_price = _fmt_rs(vc.get("unit_price"))
         mrp = _fmt_rs(vc.get("mrp"))
         qty = _fmt_qty(vc.get("qty"))
-        reference = _format_source_reference(ev, "MRP printed on bill")
+        reference = _format_source_reference(ev, s["ref_mrp_bill"], lang=norm)
         if severity == "review":
             summary = (
-                f"Unit price {unit_price} is higher than matched MRP {mrp}, "
-                "but medicine match confidence is below 95%."
+                s["above_mrp_review_summary"].format(unit_price=unit_price, mrp=mrp)
                 if unit_price and mrp
                 else message
             )
-            calculation = "Not counted (needs manual review)"
+            calculation = s["not_calculated_review"]
         else:
             summary = (
-                f"Unit price {unit_price} is higher than MRP {mrp}."
+                s["above_mrp_summary"].format(unit_price=unit_price, mrp=mrp)
                 if unit_price and mrp
                 else message
             )
@@ -240,23 +244,23 @@ def build_flag_display(
         }
 
     if check == "ceiling_price":
-        reference = _format_nppa_reference(ev)
+        reference = _format_nppa_reference(ev, lang=norm)
         if stale:
             age_days = vc.get("age_days")
             max_age_days = vc.get("max_age_days")
-            summary = (
-                f"NPPA ceiling price list is {age_days} days old "
-                f"(older than {max_age_days} days); please verify."
+            summary = s["ceiling_stale_summary"].format(
+                age_days=age_days, max_age_days=max_age_days
             )
-            calculation = "Not counted (reference price list is outdated)"
+            calculation = s["not_calculated_stale"]
         else:
             unit_price = _fmt_rs(vc.get("unit_price"))
             allowed = _fmt_rs(vc.get("allowed_unit_price"))
             ceiling = _fmt_rs(vc.get("ceiling_price"))
             qty = _fmt_qty(vc.get("qty"))
             summary = (
-                f"Unit price {unit_price} exceeds allowed NPPA price {allowed} "
-                f"(ceiling {ceiling} plus GST)."
+                s["ceiling_summary"].format(
+                    unit_price=unit_price, allowed=allowed, ceiling=ceiling
+                )
                 if unit_price and allowed and ceiling
                 else message
             )
@@ -281,8 +285,10 @@ def build_flag_display(
             unit_price = _fmt_rs(vc.get("unit_price"))
             expected = _fmt_rs(vc.get("expected_amount"))
             billed = _fmt_rs(vc.get("billed_amount"))
-            summary = f"Line total {billed} is higher than {qty} \u00d7 {unit_price} ({expected})."
-            reference = "Bill line arithmetic"
+            summary = s["arith_line_summary"].format(
+                billed=billed, qty=qty, unit_price=unit_price, expected=expected
+            )
+            reference = s["ref_line_arith"]
             calculation = f"{billed} \u2212 ({qty} \u00d7 {unit_price}) = {amount_text}"
         elif "bill_total" in vc and "expected_total" in vc:
             bill_total = _fmt_rs(vc.get("bill_total"))
@@ -291,17 +297,19 @@ def build_flag_display(
             discount = _fmt_rs(vc.get("discount_total")) or "₹0.00"
             expected_total = _fmt_rs(vc.get("expected_total"))
             diff = _fmt_rs(vc.get("difference"))
-            summary = f"Bill total {bill_total} is higher than expected total {expected_total}."
-            reference = "Bill summary arithmetic"
+            summary = s["arith_bill_summary"].format(
+                bill_total=bill_total, expected_total=expected_total
+            )
+            reference = s["ref_bill_arith"]
             if severity == "review":
-                calculation = "Not counted (tax not printed on bill; needs review)"
+                calculation = s["not_counted_tax_missing"]
             else:
                 calculation = (
                     f"{bill_total} \u2212 ({lines_sum} + {tax} \u2212 {discount}) = {diff}"
                 )
         else:
-            summary = message or "Bill arithmetic mismatch."
-            reference = "Bill arithmetic"
+            summary = message or s["arith_fallback_summary"]
+            reference = s["ref_arith"]
             calculation = amount_text
         return {
             "title": title,
@@ -318,16 +326,18 @@ def build_flag_display(
         item_date = _fmt_date(vc.get("item_date"))
         batch = vc.get("batch")
         summary = (
-            f"Matches line {first_line} on {item_date} (batch {batch})."
+            s["duplicate_summary"].format(
+                first_line=first_line, item_date=item_date, batch=batch
+            )
             if first_line and item_date and batch
-            else (message or "Possible duplicate billing line.")
+            else (message or s["duplicate_fallback_summary"])
         )
         return {
             "title": title,
             "summary": summary,
-            "reference": "Same-bill line comparison",
-            "calculation": "Not counted (needs manual review)",
-            "amount_text": "Not counted",
+            "reference": s["ref_same_bill"],
+            "calculation": s["not_calculated_review"],
+            "amount_text": s["not_counted"],
             "stale": stale,
             "values_compared": compared_entries,
         }
@@ -337,32 +347,30 @@ def build_flag_display(
         generic = _fmt_rs(vc.get("generic_unit_price"))
         qty = _fmt_qty(vc.get("qty"))
         saving = _fmt_rs(vc.get("possible_saving"))
-        reference = _format_source_reference(ev, "Jan Aushadhi (PMBJP) price list")
+        reference = _format_source_reference(ev, s["ref_jan_aushadhi_default"], lang=norm)
         try:
             per_unit_diff = (
                 Decimal(str(vc["billed_unit_price"])) - Decimal(str(vc["generic_unit_price"]))
             ).quantize(Decimal("0.01"))
             diff_text = f"₹{per_unit_diff}"
         except (KeyError, InvalidOperation, ValueError):
-            diff_text = saving or "less"
+            diff_text = saving or s["generic_less_word"]
         summary = (
-            f"Jan Aushadhi has a medicine with the same listed ingredient and strength for "
-            f"{diff_text} less per unit. Salt and formulation can differ — ask your pharmacist "
-            "or doctor before switching."
+            s["generic_saving_summary"].format(diff_text=diff_text)
             if billed and generic
-            else (message or "Jan Aushadhi has a lower-priced option with the same listed ingredient.")
+            else (message or s["generic_saving_fallback"])
         )
         calculation = (
             f"({billed} − {generic}) × {qty} = {saving}"
             if billed and generic and saving
-            else "Informational only"
+            else s["informational_only"]
         )
         return {
             "title": title,
             "summary": summary,
             "reference": reference,
             "calculation": calculation,
-            "amount_text": saving or "Not counted",
+            "amount_text": saving or s["not_counted"],
             "stale": stale,
             "values_compared": compared_entries,
         }
@@ -370,7 +378,7 @@ def build_flag_display(
     return {
         "title": title,
         "summary": message,
-        "reference": _format_source_reference(ev, "Reference check"),
+        "reference": _format_source_reference(ev, s["ref_check"], lang=norm),
         "calculation": amount_text,
         "amount_text": amount_text,
         "stale": stale,
@@ -378,27 +386,31 @@ def build_flag_display(
     }
 
 
-def _default_reference_for_check(check: str, evidence: dict[str, Any]) -> str:
+def _default_reference_for_check(
+    check: str, evidence: dict[str, Any], lang: SupportedLang = "en"
+) -> str:
+    s = DISPLAY_STRINGS[lang]
     if check == "ceiling_price":
-        return _format_nppa_reference(evidence)
+        return _format_nppa_reference(evidence, lang=lang)
     if check == "generic_saving":
-        return _format_source_reference(evidence, "Jan Aushadhi (PMBJP) price list")
+        return _format_source_reference(evidence, s["ref_jan_aushadhi_default"], lang=lang)
     if check == "above_mrp":
-        return _format_source_reference(evidence, "MRP reference")
+        return _format_source_reference(evidence, s["ref_mrp"], lang=lang)
     if check == "arithmetic":
-        return "Bill arithmetic"
-    return "Reference check"
+        return s["ref_arith"]
+    return s["ref_check"]
 
 
 def _build_couldnt_verify_summary(
-    check: str, vc: dict[str, Any], message: str
+    check: str, vc: dict[str, Any], message: str, lang: SupportedLang = "en"
 ) -> str:
+    s = DISPLAY_STRINGS[lang]
     if "ocr_confidence" in vc:
-        return "Bill text was not clear enough to verify reliably."
+        return s["unverified_ocr"]
     if "match_score" in vc or "matched_name" in vc:
-        return "Could not match this medicine reliably to a reference price."
+        return s["unverified_match"]
     if check == "arithmetic" and "subtotal" in vc:
-        return "Extracted line totals did not match the printed subtotal."
+        return s["unverified_subtotal"]
     if check == "arithmetic" and vc.get("has_unparsed_rows"):
-        return "Some table rows could not be read, so the bill total was not verified."
-    return message or "Could not verify this item."
+        return s["unverified_unparsed"]
+    return message or s["unverified_fallback"]

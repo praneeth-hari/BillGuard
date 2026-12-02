@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { generateComplaint } from "../api";
+import { useT } from "../i18n";
 import type { ComplaintLanguage } from "../types";
 import { ReportHeader } from "./ReportHeader";
 
@@ -15,11 +16,16 @@ const LANGUAGES: { code: ComplaintLanguage; label: string }[] = [
 ];
 
 export function ComplaintScreen({ billId, onBack }: ComplaintScreenProps) {
-  const [language, setLanguage] = useState<ComplaintLanguage>("en");
+  const { lang: uiLang, t } = useT();
+  const [language, setLanguage] = useState<ComplaintLanguage>(uiLang);
   const [body, setBody] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+
+  useEffect(() => {
+    setLanguage(uiLang);
+  }, [uiLang]);
 
   useEffect(() => {
     let active = true;
@@ -33,7 +39,7 @@ export function ComplaintScreen({ billId, onBack }: ComplaintScreenProps) {
       })
       .catch((err: unknown) => {
         if (active) {
-          setError(err instanceof Error ? err.message : "Failed to generate complaint draft.");
+          setError(err instanceof Error ? err.message : t.complaintFailed);
         }
       })
       .finally(() => {
@@ -43,14 +49,14 @@ export function ComplaintScreen({ billId, onBack }: ComplaintScreenProps) {
     return () => {
       active = false;
     };
-  }, [billId, language]);
+  }, [billId, language, t.complaintFailed]);
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(body);
       setCopied(true);
     } catch {
-      setError("Could not copy to clipboard in this browser.");
+      setError(t.copyError);
     }
   }
 
@@ -66,21 +72,21 @@ export function ComplaintScreen({ billId, onBack }: ComplaintScreenProps) {
 
   return (
     <section className="report-sheet" aria-labelledby="complaint-heading">
-      <ReportHeader title="BillGuard price report" subtitle={`Complaint draft · Bill #${billId}`} />
+      <ReportHeader title={t.reportTitle} subtitle={`${t.complaintSubtitlePrefix}${billId}`} />
 
       <div className="sheet-body">
         <div className="complaint-bar">
-          <h2 id="complaint-heading">Draft complaint letter</h2>
+          <h2 id="complaint-heading">{t.complaintHeading}</h2>
           <button type="button" className="btn btn-outline" onClick={onBack}>
-            Back to report
+            {t.backToReport}
           </button>
         </div>
 
         <p className="privacy-line" role="note">
-          BillGuard drafts complaints for you and never sends them. Review and edit before sending.
+          {t.complaintPrivacyNote}
         </p>
 
-        <div className="lang-tabs" role="group" aria-label="Draft language">
+        <div className="lang-tabs" role="group" aria-label={t.draftLanguageLabel}>
           {LANGUAGES.map((lang) => (
             <button
               key={lang.code}
@@ -100,39 +106,25 @@ export function ComplaintScreen({ billId, onBack }: ComplaintScreenProps) {
           </div>
         )}
 
-        <div className="field">
-          <label htmlFor="complaint-textarea" className="field-label">
-            Editable complaint letter
-          </label>
-          <textarea
-            id="complaint-textarea"
-            className="letter-textarea"
-            rows={14}
-            value={loading ? "Generating draft…" : body}
-            disabled={loading}
-            onChange={(e) => {
-              setBody(e.target.value);
-              setCopied(false);
-            }}
-          />
+        <div className="complaint-paper" aria-busy={loading}>
+          {loading ? (
+            <p className="complaint-loading">{t.generatingDraft}</p>
+          ) : (
+            <pre className="complaint-body">{body}</pre>
+          )}
         </div>
 
-        <div className="summary-actions">
-          <button
-            type="button"
-            className="btn btn-indigo"
-            disabled={loading || !body}
-            onClick={handleCopy}
-          >
-            {copied ? "Copied" : "Copy draft"}
+        <div className="complaint-actions">
+          <button type="button" className="btn btn-indigo" disabled={!body || loading} onClick={handleCopy}>
+            {copied ? t.copied : t.copyText}
           </button>
           <button
             type="button"
             className="btn btn-outline"
-            disabled={loading || !body}
+            disabled={!body || loading}
             onClick={handleDownload}
           >
-            Download .txt
+            {t.downloadTxt}
           </button>
         </div>
       </div>

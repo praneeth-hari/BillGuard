@@ -18,7 +18,7 @@ BillGuard includes a [`render.yaml`](../render.yaml) Blueprint for a free public
    - Connect your GitHub account and select the `BillGuard` repository (branch `main`).
    - Render detects `render.yaml` and shows two services: `billguard-api` and `billguard-web`.
 3. **Set the two service URLs (if your Render URLs differ from the defaults):**
-   - In **`billguard-api` → Environment**, set `CORS_ORIGINS` to your static site URL (for example `https://billguard-web-xxxx.onrender.com`).
+   - In **`billguard-api` → Environment**, set `CORS_ORIGINS` to a JSON list containing your static site URL (for example `["https://billguard-web-xxxx.onrender.com"]`; a bare URL fails to parse and the API will not start).
    - In **`billguard-web` → Environment**, set `VITE_API_URL` to your API URL (for example `https://billguard-api-xxxx.onrender.com`).
 4. **Deploy:**
    - Click **Apply** (or **Manual Deploy → Deploy latest commit** on `billguard-web` after updating `VITE_API_URL`, since Vite bakes `VITE_API_URL` at build time).

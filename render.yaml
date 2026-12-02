@@ -14,7 +14,7 @@ services:
       - key: RATE_LIMIT_PER_MINUTE
         value: "10"
       - key: CORS_ORIGINS
-        value: https://billguard-web.onrender.com
+        value: '["https://billguard-web.onrender.com"]'
       - key: ENABLE_LLM_FALLBACK
         value: "false"
       - key: ENABLE_COMPLAINT_LLM_POLISH

@@ -60,6 +60,7 @@ class GenericOption:
     strength: str
     unit_price: Decimal
     source_version: str
+    unit_type: str | None = None
 
 
 @dataclass(frozen=True)

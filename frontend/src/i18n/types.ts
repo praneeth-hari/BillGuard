@@ -93,7 +93,6 @@ export interface Messages {
   evCalculation: string;
   evAmount: string;
   evNotCounted: string;
-  evRuleId: string;
   billLevelChecksHeading: string;
   billTotalFallback: string;
   footerSourcesLabel: string;
@@ -134,4 +133,15 @@ export interface Messages {
   expiredDefaultMessage: string;
   expiredBody: string;
   checkNewBill: string;
+
+  // Offline upload queue (Part 1)
+  offlineSavedMessage: string;
+  offlineRemoveButton: string;
+  offlineReplaceConfirm: string;
+
+  // Device history (Part 2)
+  recentBillsHeading: string;
+  clearHistoryButton: string;
+  expiresInHours: string;
+  billNumberPrefix: string;
 }

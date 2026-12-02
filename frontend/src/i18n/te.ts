@@ -92,7 +92,6 @@ export const te: Messages = {
   evCalculation: "లెక్క",
   evAmount: "మొత్తం",
   evNotCounted: "లెక్కించబడలేదు",
-  evRuleId: "నియమం ఐడి:",
   billLevelChecksHeading: "బిల్లు స్థాయి తనిఖీలు",
   billTotalFallback: "బిల్లు మొత్తం",
   footerSourcesLabel: "ఆధారాలు:",
@@ -132,4 +131,13 @@ export const te: Messages = {
   expiredBody:
     "గోప్యత కోసం, అప్‌లోడ్ చేసిన బిల్లులు మరియు నివేదికలు 24 గంటల తర్వాత ఆటోమేటిక్‌గా తొలగించబడతాయి.",
   checkNewBill: "కొత్త బిల్లు తనిఖీ చేయండి",
+
+  offlineSavedMessage: "ఈ పరికరంలో సేవ్ చేయబడింది. మీరు ఆన్‌లైన్‌లోకి వచ్చినప్పుడు ఇది అప్‌లోడ్ అవుతుంది.",
+  offlineRemoveButton: "దీన్ని తీసివేయండి",
+  offlineReplaceConfirm: "అప్‌లోడ్ కోసం వేచి ఉన్న బిల్లును మార్చాలా?",
+
+  recentBillsHeading: "ఇటీవలి బిల్లులు",
+  clearHistoryButton: "చరిత్రను తొలగించండి",
+  expiresInHours: "{hours} గం.లో గడువు ముగుస్తుంది",
+  billNumberPrefix: "బిల్లు #",
 };

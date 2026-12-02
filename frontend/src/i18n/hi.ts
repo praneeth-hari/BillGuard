@@ -92,7 +92,6 @@ export const hi: Messages = {
   evCalculation: "गणना",
   evAmount: "राशि",
   evNotCounted: "शामिल नहीं",
-  evRuleId: "नियम आईडी:",
   billLevelChecksHeading: "बिल-स्तरीय जांच",
   billTotalFallback: "बिल कुल",
   footerSourcesLabel: "स्रोत:",
@@ -132,4 +131,13 @@ export const hi: Messages = {
   expiredBody:
     "गोपनीयता के लिए, अपलोड किए गए बिल और रिपोर्ट 24 घंटे बाद स्वतः हटा दिए जाते हैं।",
   checkNewBill: "नया बिल जांचें",
+
+  offlineSavedMessage: "इस डिवाइस पर सहेजा गया। ऑनलाइन होने पर यह अपने आप अपलोड हो जाएगा।",
+  offlineRemoveButton: "इसे हटाएं",
+  offlineReplaceConfirm: "क्या आप प्रतीक्षा कर रहे बिल को बदलना चाहते हैं?",
+
+  recentBillsHeading: "हाल के बिल",
+  clearHistoryButton: "इतिहास मिटाएं",
+  expiresInHours: "{hours} घंटे में समाप्त",
+  billNumberPrefix: "बिल #",
 };

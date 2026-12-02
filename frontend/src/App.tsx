@@ -1,10 +1,24 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { getBill, uploadBill } from "./api";
 import { ProgressScreen } from "./components/ProgressScreen";
 import { ReportHeader } from "./components/ReportHeader";
 import { ResultsScreen } from "./components/ResultsScreen";
 import { UploadScreen } from "./components/UploadScreen";
 import { useT } from "./i18n";
+import {
+  clearBillHistory,
+  getBillHistory,
+  saveBillToHistory,
+} from "./lib/billHistory";
+import type { BillHistoryEntry } from "./lib/billHistory";
+import {
+  clearQueuedUpload,
+  getQueuedUpload,
+  isOfflineNetworkError,
+  queuedUploadToFile,
+  saveQueuedUpload,
+} from "./lib/offlineQueue";
+import type { QueuedUpload } from "./lib/offlineQueue";
 import type { BillResult, BillStatus } from "./types";
 
 const ComplaintScreen = lazy(() =>
@@ -29,6 +43,9 @@ export function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWakingUp, setIsWakingUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [queuedUpload, setQueuedUpload] = useState<QueuedUpload | null>(null);
+  const [history, setHistory] = useState<BillHistoryEntry[]>(() => getBillHistory());
+  const drainingQueueRef = useRef(false);
 
   const loadBillFromId = useCallback(
     async (id: number) => {
@@ -39,7 +56,12 @@ export function App() {
         const data = await getBill(id, lang);
         setStatus(data.status);
         setBill(data);
-        setScreen(data.status === "done" ? "results" : "progress");
+        if (data.status === "done") {
+          setHistory(saveBillToHistory(data));
+          setScreen("results");
+        } else {
+          setScreen("progress");
+        }
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "";
         if (msg.includes("404") || msg.toLowerCase().includes("not found")) {
@@ -56,10 +78,75 @@ export function App() {
     [lang, t.expiredDefaultMessage],
   );
 
+  const submitQueuedOrFile = useCallback(async (file: File, fromQueue: boolean) => {
+    setIsSubmitting(true);
+    setError(null);
+    setIsWakingUp(false);
+    const wakeTimer = window.setTimeout(() => setIsWakingUp(true), 10000);
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const saved = await saveQueuedUpload(file);
+        setQueuedUpload(saved);
+        return;
+      }
+      const res = await uploadBill(file);
+      if (fromQueue) {
+        await clearQueuedUpload();
+        setQueuedUpload(null);
+      }
+      setBillId(res.bill_id);
+      setStatus((res.status as BillStatus) ?? "queued");
+      setBill(null);
+      window.history.pushState(null, "", `/bills/${res.bill_id}`);
+      setScreen("progress");
+    } catch (err: unknown) {
+      if (isOfflineNetworkError(err)) {
+        const saved = await saveQueuedUpload(file);
+        setQueuedUpload(saved);
+      } else if (!fromQueue) {
+        setError(err instanceof Error ? err.message : t.uploadFailed);
+      }
+    } finally {
+      window.clearTimeout(wakeTimer);
+      setIsWakingUp(false);
+      setIsSubmitting(false);
+    }
+  }, [t.uploadFailed]);
+
+  const drainOfflineQueue = useCallback(async () => {
+    if (drainingQueueRef.current) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    drainingQueueRef.current = true;
+    try {
+      const pending = await getQueuedUpload();
+      if (!pending) {
+        setQueuedUpload(null);
+        return;
+      }
+      setQueuedUpload(pending);
+      await submitQueuedOrFile(queuedUploadToFile(pending), true);
+    } catch {
+      // ignore IndexedDB errors
+    } finally {
+      drainingQueueRef.current = false;
+    }
+  }, [submitQueuedOrFile]);
+
   useEffect(() => {
     const initialId = parseBillIdFromPath(window.location.pathname);
     if (initialId !== null) {
       void loadBillFromId(initialId);
+    } else {
+      void getQueuedUpload()
+        .then((pending) => {
+          setQueuedUpload(pending);
+          if (pending && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+            void drainOfflineQueue();
+          }
+        })
+        .catch(() => {
+          // ignore IndexedDB errors
+        });
     }
 
     function handlePopState() {
@@ -71,12 +158,21 @@ export function App() {
         setBillId(null);
         setBill(null);
         setError(null);
+        setHistory(getBillHistory());
       }
     }
 
+    function handleOnline() {
+      void drainOfflineQueue();
+    }
+
     window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [loadBillFromId]);
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [loadBillFromId, drainOfflineQueue]);
 
   useEffect(() => {
     if (screen !== "results" || billId === null) {
@@ -112,6 +208,7 @@ export function App() {
         setStatus(data.status);
         setBill(data);
         if (data.status === "done") {
+          setHistory(saveBillToHistory(data));
           setScreen("results");
         }
       } catch (err: unknown) {
@@ -130,24 +227,25 @@ export function App() {
   }, [screen, billId, lang, t.couldNotFetchStatus]);
 
   async function handleUpload(file: File) {
-    setIsSubmitting(true);
-    setError(null);
-    setIsWakingUp(false);
-    const wakeTimer = window.setTimeout(() => setIsWakingUp(true), 10000);
-    try {
-      const res = await uploadBill(file);
-      setBillId(res.bill_id);
-      setStatus((res.status as BillStatus) ?? "queued");
-      setBill(null);
-      window.history.pushState(null, "", `/bills/${res.bill_id}`);
-      setScreen("progress");
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.uploadFailed);
-    } finally {
-      window.clearTimeout(wakeTimer);
-      setIsWakingUp(false);
-      setIsSubmitting(false);
+    if (queuedUpload && !window.confirm(t.offlineReplaceConfirm)) {
+      return;
     }
+    await submitQueuedOrFile(file, false);
+  }
+
+  async function handleRemoveQueued() {
+    await clearQueuedUpload();
+    setQueuedUpload(null);
+  }
+
+  function handleOpenHistoryBill(id: number) {
+    window.history.pushState(null, "", `/bills/${id}`);
+    void loadBillFromId(id);
+  }
+
+  function handleClearHistory() {
+    clearBillHistory();
+    setHistory([]);
   }
 
   function handleReset() {
@@ -157,6 +255,7 @@ export function App() {
     setBill(null);
     setStatus("uploaded");
     setError(null);
+    setHistory(getBillHistory());
   }
 
   return (
@@ -169,7 +268,16 @@ export function App() {
         )}
 
         {screen === "upload" && (
-          <UploadScreen onUpload={handleUpload} isSubmitting={isSubmitting} error={error} />
+          <UploadScreen
+            onUpload={handleUpload}
+            isSubmitting={isSubmitting}
+            error={error}
+            queuedUpload={queuedUpload}
+            onRemoveQueued={() => void handleRemoveQueued()}
+            history={history}
+            onOpenHistoryBill={handleOpenHistoryBill}
+            onClearHistory={handleClearHistory}
+          />
         )}
 
         {screen === "progress" && billId !== null && (

@@ -483,6 +483,10 @@ body {
   color: var(--color-ink-soft);
 }
 
+.print-only {
+  display: none;
+}
+
 .evidence-clean {
   margin: 0;
   font-size: 0.9rem;
@@ -766,6 +770,10 @@ body {
     display: none !important;
   }
 
+  .print-only {
+    display: block !important;
+  }
+
   .report-sheet {
     border: 1px solid var(--color-rule);
     border-radius: 0;
@@ -858,4 +866,110 @@ body {
     min-height: 44px;
     padding: 0.4rem 0.7rem;
   }
+}
+
+/* Offline queue notice & recent bills */
+.offline-queue-notice {
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.offline-queue-msg {
+  margin: 0;
+  font-weight: 500;
+}
+
+.offline-queue-file {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-ink-soft);
+}
+
+.recent-bills {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-rule);
+}
+
+.recent-bills-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.recent-bills-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.recent-bills-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-report);
+}
+
+.recent-bill-item + .recent-bill-item {
+  border-top: 1px solid var(--color-rule);
+}
+
+.recent-bill-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.75rem 1rem;
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--color-ink);
+}
+
+.recent-bill-btn:hover {
+  background: var(--color-panel);
+}
+
+.recent-bill-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.recent-bill-title {
+  font-weight: 500;
+}
+
+.recent-bill-date {
+  font-size: 0.85rem;
+  color: var(--color-ink-soft);
+}
+
+.recent-bill-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+  flex-shrink: 0;
+}
+
+.recent-bill-amount {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.recent-bill-expiry {
+  font-size: 0.8rem;
+  color: var(--color-ink-soft);
 }

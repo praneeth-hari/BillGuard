@@ -92,7 +92,6 @@ export const en: Messages = {
   evCalculation: "Calculation",
   evAmount: "Amount",
   evNotCounted: "Not counted",
-  evRuleId: "Rule id:",
   billLevelChecksHeading: "Bill-level checks",
   billTotalFallback: "Bill total",
   footerSourcesLabel: "Sources:",
@@ -132,4 +131,13 @@ export const en: Messages = {
   expiredBody:
     "For privacy, uploaded bills and reports are automatically deleted after 24 hours.",
   checkNewBill: "Check a new bill",
+
+  offlineSavedMessage: "Saved on this device. It will upload when you are back online.",
+  offlineRemoveButton: "Remove it",
+  offlineReplaceConfirm: "Replace the bill currently waiting to upload?",
+
+  recentBillsHeading: "Recent bills",
+  clearHistoryButton: "Clear history",
+  expiresInHours: "Expires in {hours} h",
+  billNumberPrefix: "Bill #",
 };

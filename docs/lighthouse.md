@@ -14,7 +14,7 @@ cd frontend && npm run build && npm run lighthouse
 
 | Category | Before | After |
 |---|---|---|
-| Performance | 100 | 100 |
+| Performance | 100 | 99 |
 | Accessibility | 94 | 100 |
 | Best Practices | 100 | 100 |
 | SEO | 82 | 100 |

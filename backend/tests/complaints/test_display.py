@@ -178,6 +178,7 @@ def test_build_flag_display_all_checks_in_all_three_languages() -> None:
             None,
             {
                 "source_version": "pmbjp-2026-12-01",
+                "unit_type": "strip",
                 "values_compared": {
                     "billed_unit_price": "50.00",
                     "generic_unit_price": "12.00",
@@ -208,8 +209,11 @@ def test_build_flag_display_all_checks_in_all_three_languages() -> None:
                 assert tok in combined, f"Expected {tok} in {lang}/{check}: {combined}"
             if check == "generic_saving":
                 if lang == "en":
+                    assert "per strip" in out["summary"]
                     assert "ask your pharmacist or doctor before switching" in out["summary"]
                 elif lang == "hi":
+                    assert "प्रति स्ट्रिप" in out["summary"]
                     assert "फ़ार्मासिस्ट या डॉक्टर से पूछें" in out["summary"]
                 elif lang == "te":
+                    assert "స్ట్రిప్‌కు" in out["summary"]
                     assert "ఫార్మసిస్ట్ లేదా డాక్టర్‌ను అడగండి" in out["summary"]

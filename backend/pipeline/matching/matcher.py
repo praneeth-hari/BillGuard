@@ -340,6 +340,7 @@ def find_cheapest_generic(
         strength=best_row.strength or "",
         unit_price=best_price,
         source_version=best_row.source_version,
+        unit_type=best_row.unit_type or unit_type,
     )
 
 

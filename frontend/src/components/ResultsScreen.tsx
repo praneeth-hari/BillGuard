@@ -160,9 +160,6 @@ function FlagEvidenceBlock({
           <dd className="tabular">{amountText}</dd>
         </div>
       </dl>
-      <div className="rule-id-line">
-        {t.evRuleId} {flag.check}
-      </div>
     </div>
   );
 }
@@ -472,6 +469,11 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
           </div>
         </div>
         <div className="report-legal">{t.printDisclaimer}</div>
+        {bill.flags.length > 0 && (
+          <div className="print-only rule-id-line">
+            {Array.from(new Set(bill.flags.map((f) => f.check))).join(" · ")}
+          </div>
+        )}
       </footer>
     </div>
   );

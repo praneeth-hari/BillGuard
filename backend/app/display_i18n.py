@@ -58,7 +58,7 @@ DISPLAY_STRINGS: dict[SupportedLang, dict[str, str]] = {
         "duplicate_fallback_summary": "Possible duplicate billing line.",
         "generic_saving_summary": (
             "Jan Aushadhi has a medicine with the same listed ingredient and strength for "
-            "{diff_text} less per unit. Salt and formulation can differ — ask your pharmacist "
+            "{diff_text} less {unit_phrase}. Salt and formulation can differ — ask your pharmacist "
             "or doctor before switching."
         ),
         "generic_saving_fallback": (
@@ -112,7 +112,7 @@ DISPLAY_STRINGS: dict[SupportedLang, dict[str, str]] = {
         "duplicate_summary": "पंक्ति {first_line} ({item_date}, बैच {batch}) से मेल खाता है।",
         "duplicate_fallback_summary": "संभावित दोहरी बिलिंग प्रविष्टि।",
         "generic_saving_summary": (
-            "जन औषधि में इसी सूचीबद्ध घटक और क्षमता की दवा प्रति इकाई {diff_text} कम कीमत पर उपलब्ध है। "
+            "जन औषधि में इसी सूचीबद्ध घटक और क्षमता की दवा {unit_phrase} {diff_text} कम कीमत पर उपलब्ध है। "
             "सॉल्ट और फ़ॉर्मूलेशन अलग हो सकते हैं — बदलने से पहले अपने फ़ार्मासिस्ट या डॉक्टर से पूछें।"
         ),
         "generic_saving_fallback": (
@@ -164,7 +164,7 @@ DISPLAY_STRINGS: dict[SupportedLang, dict[str, str]] = {
         "duplicate_summary": "వరుస {first_line} ({item_date}, బ్యాచ్ {batch}) తో సరిపోలుతోంది.",
         "duplicate_fallback_summary": "నకిలీ బిల్లింగ్ వరుస కావచ్చు.",
         "generic_saving_summary": (
-            "జన ఔషధిలో ఇదే నమోదైన మూలపదార్థం మరియు శక్తి గల మందు యూనిట్‌కు {diff_text} తక్కువ ధరకు అందుబాటులో ఉంది. "
+            "జన ఔషధిలో ఇదే నమోదైన మూలపదార్థం మరియు శక్తి గల మందు {unit_phrase} {diff_text} తక్కువ ధరకు అందుబాటులో ఉంది. "
             "సాల్ట్ మరియు ఫార్ములేషన్ మారవచ్చు — మార్చే ముందు మీ ఫార్మసిస్ట్ లేదా డాక్టర్‌ను అడగండి."
         ),
         "generic_saving_fallback": (
@@ -191,6 +191,54 @@ DISPLAY_STRINGS: dict[SupportedLang, dict[str, str]] = {
         "unverified_fallback": "ఈ అంశాన్ని ధృవీకరించలేకపోయాము.",
     },
 }
+
+
+UNIT_PHRASES_I18N: dict[SupportedLang, dict[str, str]] = {
+    "en": {
+        "tablet": "per tablet",
+        "capsule": "per capsule",
+        "strip": "per strip",
+        "pack": "per pack",
+        "ml": "per ml",
+        "g": "per g",
+        "vial": "per vial",
+        "bottle": "per bottle",
+        "default": "per unit",
+    },
+    "hi": {
+        "tablet": "प्रति टैबलेट",
+        "capsule": "प्रति कैप्सूल",
+        "strip": "प्रति स्ट्रिप",
+        "pack": "प्रति पैक",
+        "ml": "प्रति ml",
+        "g": "प्रति g",
+        "vial": "प्रति वायल",
+        "bottle": "प्रति बोतल",
+        "default": "प्रति इकाई",
+    },
+    "te": {
+        "tablet": "టాబ్లెట్‌కు",
+        "capsule": "క్యాప్సూల్‌కు",
+        "strip": "స్ట్రిప్‌కు",
+        "pack": "ప్యాక్‌కు",
+        "ml": "mlకు",
+        "g": "gకు",
+        "vial": "వయల్‌కు",
+        "bottle": "బాటిల్‌కు",
+        "default": "యూనిట్‌కు",
+    },
+}
+
+
+def format_unit_phrase(unit_type: str | None, lang: SupportedLang = "en") -> str:
+    """Return localized 'per <unit>' phrase for generic-saving messages."""
+    table = UNIT_PHRASES_I18N[lang]
+    if not unit_type:
+        return table["default"]
+    key = unit_type.strip().lower()
+    if key in table:
+        return table[key]
+    return f"per {key}" if lang == "en" else table["default"]
 
 
 def normalize_lang(lang: str | None) -> SupportedLang:

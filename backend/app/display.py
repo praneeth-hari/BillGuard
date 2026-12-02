@@ -6,7 +6,13 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from app.display_i18n import CHECK_LABELS_I18N, DISPLAY_STRINGS, SupportedLang, normalize_lang
+from app.display_i18n import (
+    CHECK_LABELS_I18N,
+    DISPLAY_STRINGS,
+    SupportedLang,
+    format_unit_phrase,
+    normalize_lang,
+)
 
 CHECK_LABELS: dict[str, str] = CHECK_LABELS_I18N["en"]
 
@@ -355,8 +361,10 @@ def build_flag_display(
             diff_text = f"₹{per_unit_diff}"
         except (KeyError, InvalidOperation, ValueError):
             diff_text = saving or s["generic_less_word"]
+        unit_type = ev.get("unit_type") or vc.get("unit_type")
+        unit_phrase = format_unit_phrase(str(unit_type) if unit_type else None, lang=norm)
         summary = (
-            s["generic_saving_summary"].format(diff_text=diff_text)
+            s["generic_saving_summary"].format(diff_text=diff_text, unit_phrase=unit_phrase)
             if billed and generic
             else (message or s["generic_saving_fallback"])
         )

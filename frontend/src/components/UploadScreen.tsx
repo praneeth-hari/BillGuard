@@ -1,17 +1,45 @@
 import { useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { useT } from "../i18n";
+import { formatMoneyInr, useT } from "../i18n";
+import { hoursUntilExpiry } from "../lib/billHistory";
+import type { BillHistoryEntry } from "../lib/billHistory";
 import { inspectImageFileQuality } from "../lib/imageQuality";
 import type { ImageQualityResult } from "../lib/imageQuality";
+import type { QueuedUpload } from "../lib/offlineQueue";
 import { ReportHeader } from "./ReportHeader";
 
 interface UploadScreenProps {
   onUpload: (file: File) => Promise<void>;
   isSubmitting: boolean;
   error: string | null;
+  queuedUpload?: QueuedUpload | null;
+  onRemoveQueued?: () => void;
+  history?: BillHistoryEntry[];
+  onOpenHistoryBill?: (billId: number) => void;
+  onClearHistory?: () => void;
 }
 
-export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProps) {
+function formatHistoryDate(iso: string | null): string | null {
+  if (!iso) return null;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function UploadScreen({
+  onUpload,
+  isSubmitting,
+  error,
+  queuedUpload = null,
+  onRemoveQueued,
+  history = [],
+  onOpenHistoryBill,
+  onClearHistory,
+}: UploadScreenProps) {
   const { t } = useT();
   const [localError, setLocalError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -177,6 +205,20 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
           </button>
         </div>
 
+        {queuedUpload && (
+          <div className="notice notice-warn offline-queue-notice" role="status">
+            <div className="offline-queue-text">
+              <p className="offline-queue-msg">{t.offlineSavedMessage}</p>
+              <p className="offline-queue-file">{queuedUpload.name}</p>
+            </div>
+            {onRemoveQueued && (
+              <button type="button" className="btn btn-outline" onClick={onRemoveQueued}>
+                {t.offlineRemoveButton}
+              </button>
+            )}
+          </div>
+        )}
+
         {qualityWarning && pendingFile && (
           <div className="notice notice-warn quality-notice" role="alert">
             <p className="quality-notice-title">
@@ -210,6 +252,57 @@ export function UploadScreen({ onUpload, isSubmitting, error }: UploadScreenProp
         )}
 
         <p className="privacy-line">{t.privacyLine}</p>
+
+        {history.length > 0 && (
+          <section className="recent-bills" aria-labelledby="recent-bills-heading">
+            <div className="recent-bills-head">
+              <h2 id="recent-bills-heading">{t.recentBillsHeading}</h2>
+              {onClearHistory && (
+                <button type="button" className="btn btn-ghost" onClick={onClearHistory}>
+                  {t.clearHistoryButton}
+                </button>
+              )}
+            </div>
+            <ul className="recent-bills-list">
+              {history.map((item) => {
+                const title = item.shop_name || `${t.billNumberPrefix}${item.bill_id}`;
+                const dateText = formatHistoryDate(item.bill_date ?? item.checked_at);
+                const overchargeNum = Number(item.total_possible_overcharge ?? 0);
+                const overchargeText =
+                  overchargeNum > 0
+                    ? formatMoneyInr(item.total_possible_overcharge)
+                    : t.noOverchargeFound;
+                const hours = hoursUntilExpiry(item.checked_at);
+                const expiresText = t.expiresInHours.replace("{hours}", String(hours));
+
+                return (
+                  <li key={item.bill_id} className="recent-bill-item">
+                    <button
+                      type="button"
+                      className="recent-bill-btn"
+                      onClick={() => onOpenHistoryBill?.(item.bill_id)}
+                    >
+                      <span className="recent-bill-main">
+                        <span className="recent-bill-title">{title}</span>
+                        {dateText && <span className="recent-bill-date">{dateText}</span>}
+                      </span>
+                      <span className="recent-bill-right">
+                        <span
+                          className={`recent-bill-amount tabular ${
+                            overchargeNum > 0 ? "paid-high" : "summary-value-within"
+                          }`}
+                        >
+                          {overchargeText}
+                        </span>
+                        <span className="recent-bill-expiry">{expiresText}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
       </div>
     </section>
   );

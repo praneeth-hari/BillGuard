@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -7,7 +8,9 @@ import { computeRangePositions, RangeBar } from "./components/RangeBar";
 import { ResultsScreen } from "./components/ResultsScreen";
 import { UploadScreen } from "./components/UploadScreen";
 import { I18nProvider } from "./i18n";
+import { clearBillHistory, saveBillToHistory } from "./lib/billHistory";
 import * as imageQuality from "./lib/imageQuality";
+import { clearQueuedUpload, getQueuedUpload } from "./lib/offlineQueue";
 import type { BillResult } from "./types";
 
 const SAMPLE_BILL: BillResult = {
@@ -163,9 +166,12 @@ const SAMPLE_BILL: BillResult = {
   ],
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   window.localStorage.clear();
+  clearBillHistory();
+  await clearQueuedUpload();
   document.documentElement.lang = "en";
+  Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
 });
 
 afterEach(() => {
@@ -229,7 +235,7 @@ describe("ResultsScreen", () => {
     expect(within(evidenceRow).getByText("On your bill")).toBeInTheDocument();
     expect(within(evidenceRow).getByText("MRP printed on bill")).toBeInTheDocument();
     expect(within(evidenceRow).getByText("(₹45.00 − ₹30.00) × 1 = ₹15.00")).toBeInTheDocument();
-    expect(within(evidenceRow).getByText("Rule id: above_mrp")).toBeInTheDocument();
+    expect(within(evidenceRow).queryByText(/Rule id:/i)).not.toBeInTheDocument();
     expect(
       within(evidenceRow).getByText(/ask your pharmacist or doctor before switching/i),
     ).toBeInTheDocument();
@@ -382,6 +388,93 @@ describe("App routing & UploadScreen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Use this photo anyway" }));
     await waitFor(() => expect(onUpload).toHaveBeenCalledWith(badFile));
+  });
+
+  it("queues upload offline, removes via Remove it, and auto-uploads on online", async () => {
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    vi.spyOn(imageQuality, "inspectImageFileQuality").mockResolvedValue(null);
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/bills") && init?.method === "POST") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ bill_id: 7, status: "queued" }), {
+            status: 202,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/bills/7")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(SAMPLE_BILL), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    });
+
+    const { container } = render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>,
+    );
+    const fileInput = container.querySelector("#bill-file") as HTMLInputElement;
+    const file = new File(["pngdata"], "offline-bill.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    expect(
+      await screen.findByText("Saved on this device. It will upload when you are back online."),
+    ).toBeInTheDocument();
+    expect(await getQueuedUpload()).not.toBeNull();
+
+    // Test Remove it
+    fireEvent.click(screen.getByRole("button", { name: "Remove it" }));
+    await waitFor(async () => expect(await getQueuedUpload()).toBeNull());
+
+    // Queue again and come back online
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    expect(await screen.findByText("offline-bill.png")).toBeInTheDocument();
+
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+    });
+
+    expect(await screen.findByText("Dolo 650mg")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/bills"), expect.anything());
+    await waitFor(async () => expect(await getQueuedUpload()).toBeNull());
+  });
+
+  it("renders Recent bills from device history, opens /bills/<id>, and clears history", async () => {
+    const freshIso = new Date().toISOString();
+    saveBillToHistory({ ...SAMPLE_BILL, checked_at: freshIso });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(SAMPLE_BILL), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText("Recent bills")).toBeInTheDocument();
+    const rowBtn = screen.getByRole("button", { name: /SAMPLE - Banyan Health Store/i });
+    fireEvent.click(rowBtn);
+
+    expect(await screen.findByText("Dolo 650mg")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/bills/7");
+
+    fireEvent.click(screen.getByRole("button", { name: "Check another bill" }));
+    expect(await screen.findByText("Recent bills")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear history" }));
+    expect(screen.queryByText("Recent bills")).not.toBeInTheDocument();
   });
 });
 

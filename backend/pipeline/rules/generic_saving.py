@@ -67,6 +67,7 @@ def check_generic_saving(
                         drug_code=option.drug_code,
                         generic_name=option.generic_name,
                         source_version=option.source_version,
+                        unit_type=option.unit_type,
                     ),
                     message=(
                         f"Line {item.line_no}: Jan Aushadhi has {option.generic_name} "

@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -93,6 +94,15 @@ def _get_reference_versions() -> dict[str, list[str]]:
     except SQLAlchemyError:
         pass
     return versions
+
+
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False, response_model=None)
+def root() -> RedirectResponse | dict[str, str]:
+    """Send people who open the API address to the web app (the first allowed CORS origin)."""
+    web_url = next((o for o in settings.CORS_ORIGINS if o.startswith(("http://", "https://"))), None)
+    if web_url:
+        return RedirectResponse(web_url)
+    return {"service": "BillGuard API", "health": "/health"}
 
 
 @app.get("/health")

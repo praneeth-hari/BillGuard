@@ -34,17 +34,16 @@ function isAccuracyPath(pathname: string): boolean {
   return /^\/accuracy\/?$/.test(pathname);
 }
 
-function parseBillIdFromPath(pathname: string): number | null {
-  const match = pathname.match(/^\/bills\/(\d+)\/?$/);
-  if (!match) return null;
-  const parsed = Number(match[1]);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+function parseBillIdFromPath(pathname: string): string | null {
+  // Any id-shaped segment is looked up; old numeric links get the API's 404 ("expired").
+  const match = pathname.match(/^\/bills\/([A-Za-z0-9_-]{1,64})\/?$/);
+  return match ? match[1] : null;
 }
 
 export function App() {
   const { lang, t } = useT();
   const [screen, setScreen] = useState<Screen>("upload");
-  const [billId, setBillId] = useState<number | null>(null);
+  const [billId, setBillId] = useState<string | null>(null);
   const [status, setStatus] = useState<BillStatus>("uploaded");
   const [bill, setBill] = useState<BillResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -55,7 +54,7 @@ export function App() {
   const drainingQueueRef = useRef(false);
 
   const loadBillFromId = useCallback(
-    async (id: number) => {
+    async (id: string) => {
       setBillId(id);
       setError(null);
       const wakeTimer = window.setTimeout(() => setIsWakingUp(true), 10000);
@@ -249,7 +248,7 @@ export function App() {
     setQueuedUpload(null);
   }
 
-  function handleOpenHistoryBill(id: number) {
+  function handleOpenHistoryBill(id: string) {
     window.history.pushState(null, "", `/bills/${id}`);
     void loadBillFromId(id);
   }

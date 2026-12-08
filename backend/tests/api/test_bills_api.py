@@ -24,6 +24,11 @@ from workers.tasks import audit_bill, delete_expired_uploads
 SAMPLES_DIR = Path(__file__).resolve().parents[3] / "eval" / "sample_bills"
 
 
+
+def _internal_id(session: Session, public_id: str) -> int:
+    """Map a public bill id back to the internal integer id (test helper)."""
+    return session.scalars(select(Bill.id).where(Bill.public_id == public_id)).one()
+
 @pytest.fixture()
 def test_env(tmp_path: Path) -> Generator[sessionmaker[Session], None, None]:
     """Configure in-memory SQLite, eager Celery, and tmp UPLOAD_DIR."""
@@ -109,7 +114,7 @@ def test_upload_synthetic_bill_and_get_results(test_env: sessionmaker[Session]) 
     assert "couldnt_verify_count" in data
 
     with test_env() as s:
-        events = s.scalars(select(JobEvent).where(JobEvent.bill_id == bill_id)).all()
+        events = s.scalars(select(JobEvent).where(JobEvent.bill_id == _internal_id(s, bill_id))).all()
         completed_stages = [e.stage for e in events if e.status == "completed"]
         assert completed_stages == ["ocr", "extracting", "matching", "checking"]
 
@@ -251,7 +256,7 @@ def test_get_bill_localized_display(test_env: sessionmaker[Session]) -> None:
         )
         s.add(bill)
         s.commit()
-        bill_id = bill.id
+        bill_id = bill.public_id
 
     client = TestClient(app)
     res_en = client.get(f"/bills/{bill_id}?lang=en")
@@ -265,3 +270,29 @@ def test_get_bill_localized_display(test_env: sessionmaker[Session]) -> None:
     assert res_te.json()["flags"][0]["display"]["title"] == "MRP కంటే ఎక్కువ వసూలు"
     assert "₹30.00" in res_hi.json()["flags"][0]["display"]["calculation"]
     assert "₹30.00" in res_te.json()["flags"][0]["display"]["calculation"]
+
+
+def test_bill_links_are_unguessable(test_env: sessionmaker[Session]) -> None:
+    """Uploads return random public ids; integer ids never open a bill or its complaint."""
+    client = TestClient(app)
+    reset_rate_limiter()
+    valid_png = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+    with patch("app.routers.bills.enqueue_bill_audit"):
+        first = client.post("/bills", files={"file": ("a.png", valid_png, "image/png")}).json()
+        second = client.post("/bills", files={"file": ("b.png", valid_png, "image/png")}).json()
+
+    ids = [first["bill_id"], second["bill_id"]]
+    assert all(isinstance(i, str) and len(i) >= 22 for i in ids)
+    assert ids[0] != ids[1]
+    assert not any(i.isdigit() for i in ids)
+
+    with test_env() as s:
+        internal = [_internal_id(s, i) for i in ids]
+
+    for public_id in ids:
+        assert client.get(f"/bills/{public_id}").status_code == 200
+    for int_id in internal:
+        assert client.get(f"/bills/{int_id}").status_code == 404
+        resp = client.post(f"/bills/{int_id}/complaint", json={"language": "en"})
+        assert resp.status_code == 404
+

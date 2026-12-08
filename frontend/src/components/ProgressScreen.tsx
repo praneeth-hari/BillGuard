@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
+import { shortBillId } from "../lib/billId";
 import type { BillStatus } from "../types";
 import { ReportHeader } from "./ReportHeader";
 import { ScoreRing } from "./ScoreRing";
 
 interface ProgressScreenProps {
-  billId: number;
+  billId: string;
   status: BillStatus;
   error: string | null;
   onRetry: () => void;
@@ -54,7 +55,7 @@ export function ProgressScreen({ billId, status, error, onRetry }: ProgressScree
 
   return (
     <section className="report-sheet" aria-labelledby="progress-heading">
-      <ReportHeader title={t.reportTitle} subtitle={`${t.checkingBillPrefix}${billId}`} />
+      <ReportHeader title={t.reportTitle} subtitle={`${t.checkingBillPrefix}${shortBillId(billId)}`} />
 
       <div className="sheet-body">
         {status === "failed" ? (

@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { formatMoneyInr, useT } from "../i18n";
 import type { Messages } from "../i18n";
+import { shortBillId } from "../lib/billId";
 import type { BillFlag, BillResult, LineItem } from "../types";
 import { AskAboutBill } from "./AskAboutBill";
 import { CheckExplain } from "./CheckExplain";
@@ -283,7 +284,7 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
     .join(" ");
 
   const subtitleParts = [bill.shop_name, formatDateLabel(bill.bill_date)].filter(Boolean);
-  const subtitle = subtitleParts.length > 0 ? subtitleParts.join(" · ") : `#${bill.bill_id}`;
+  const subtitle = subtitleParts.length > 0 ? subtitleParts.join(" · ") : `#${shortBillId(bill.bill_id)}`;
   const checkedDate = formatDateLabel(bill.checked_at ?? bill.created_at);
 
   const uniqueReferences = Array.from(

@@ -1,5 +1,6 @@
 """SQLAlchemy 2.x ORM models for BillGuard."""
 
+import secrets
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -36,6 +37,11 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def new_public_id() -> str:
+    """Return an unguessable bill link token (128 bits, URL-safe)."""
+    return secrets.token_urlsafe(16)
+
+
 class User(Base):
     """Optional registered user account for bill history."""
 
@@ -64,6 +70,10 @@ class Bill(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # The only handle given to clients; the integer id stays internal.
+    public_id: Mapped[str] = mapped_column(
+        String(32), unique=True, index=True, default=new_public_id, nullable=False
+    )
     user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

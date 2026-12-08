@@ -17,7 +17,7 @@ function flag(partial: Partial<BillFlag> & Pick<BillFlag, "id" | "check" | "seve
 
 function bill(flags: BillFlag[], overcharge: string | null = null): BillResult {
   return {
-    bill_id: 1,
+    bill_id: "testBillId000000000001",
     status: "done",
     ocr_confidence: 0.9,
     total_billed: "250.00",

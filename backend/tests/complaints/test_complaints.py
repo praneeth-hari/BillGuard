@@ -188,10 +188,10 @@ def test_complaint_en_hi_te_contain_overcharge_and_exclude_review_accusation(
     client = TestClient(app)
 
     for lang in ("en", "hi", "te"):
-        resp = client.post(f"/bills/{bill.id}/complaint", json={"language": lang})
+        resp = client.post(f"/bills/{bill.public_id}/complaint", json={"language": lang})
         assert resp.status_code == 200
         data = resp.json()
-        assert data["bill_id"] == bill.id
+        assert data["bill_id"] == bill.public_id
         assert data["language"] == lang
         body = data["body"]
 
@@ -246,7 +246,7 @@ def test_complaint_without_overcharges_produces_clarification_draft(
     bill = _seed_done_bill(db_session, with_overcharge=False)
     client = TestClient(app)
 
-    resp = client.post(f"/bills/{bill.id}/complaint", json={"language": "en"})
+    resp = client.post(f"/bills/{bill.public_id}/complaint", json={"language": "en"})
     assert resp.status_code == 200
     body = resp.json()["body"]
 
@@ -273,10 +273,10 @@ def test_complaint_returns_409_when_not_done_and_422_on_bad_language(
     done_bill = _seed_done_bill(db_session, with_overcharge=True)
     client = TestClient(app)
 
-    r_409 = client.post(f"/bills/{pending_bill.id}/complaint", json={"language": "en"})
+    r_409 = client.post(f"/bills/{pending_bill.public_id}/complaint", json={"language": "en"})
     assert r_409.status_code == 409
 
-    r_422 = client.post(f"/bills/{done_bill.id}/complaint", json={"language": "fr"})
+    r_422 = client.post(f"/bills/{done_bill.public_id}/complaint", json={"language": "fr"})
     assert r_422.status_code == 422
 
 
@@ -359,9 +359,9 @@ def test_complaint_api_accepts_firm_tone_and_rejects_unknown_tone(db_session: Se
     bill = _seed_done_bill(db_session, with_overcharge=True)
     client = TestClient(app)
 
-    polite = client.post(f"/bills/{bill.id}/complaint", json={"language": "en"}).json()["body"]
+    polite = client.post(f"/bills/{bill.public_id}/complaint", json={"language": "en"}).json()["body"]
     firm_resp = client.post(
-        f"/bills/{bill.id}/complaint", json={"language": "en", "tone": "firm"}
+        f"/bills/{bill.public_id}/complaint", json={"language": "en", "tone": "firm"}
     )
     assert firm_resp.status_code == 200
     firm = firm_resp.json()["body"]
@@ -369,5 +369,5 @@ def test_complaint_api_accepts_firm_tone_and_rejects_unknown_tone(db_session: Se
     assert "District Consumer Commission" in firm
     assert "₹45.00" in firm
 
-    bad = client.post(f"/bills/{bill.id}/complaint", json={"language": "en", "tone": "angry"})
+    bad = client.post(f"/bills/{bill.public_id}/complaint", json={"language": "en", "tone": "angry"})
     assert bad.status_code == 422

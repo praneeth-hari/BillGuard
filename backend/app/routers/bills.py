@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.complaints.service import generate_and_save_complaint
@@ -99,19 +100,25 @@ async def upload_bill(
     db.commit()
 
     enqueue_bill_audit(bill.id)
-    return {"bill_id": bill.id, "status": bill.status}
+    return {"bill_id": bill.public_id, "status": bill.status}
+
+
+def _get_bill_or_404(db: Session, public_id: str) -> Bill:
+    """Look a bill up by its unguessable public id; integer ids are never accepted."""
+    bill = db.scalars(select(Bill).where(Bill.public_id == public_id)).first()
+    if bill is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bill not found.")
+    return bill
 
 
 @router.get("/{bill_id}")
 def get_bill(
-    bill_id: int,
+    bill_id: str,
     db: Annotated[Session, Depends(get_db)],
     lang: Literal["en", "hi", "te"] = "en",
 ) -> dict[str, Any]:
     """Return bill audit status, extracted line items, flags with evidence, and totals."""
-    bill = db.get(Bill, bill_id)
-    if bill is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bill not found.")
+    bill = _get_bill_or_404(db, bill_id)
 
     line_items = [
         {
@@ -163,7 +170,7 @@ def get_bill(
     checked_at = max(completed_events) if completed_events else bill.created_at
 
     return {
-        "bill_id": bill.id,
+        "bill_id": bill.public_id,
         "status": bill.status,
         "shop_name": bill.shop_name,
         "bill_date": bill.bill_date.isoformat() if bill.bill_date else None,
@@ -193,14 +200,12 @@ class ComplaintRequest(BaseModel):
 
 @router.post("/{bill_id}/complaint")
 def create_complaint(
-    bill_id: int,
+    bill_id: str,
     payload: ComplaintRequest,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
     """Generate and persist a grounded complaint or clarification draft for a finished bill."""
-    bill = db.get(Bill, bill_id)
-    if bill is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bill not found.")
+    bill = _get_bill_or_404(db, bill_id)
     if bill.status != "done":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -216,7 +221,7 @@ def create_complaint(
     )
     return {
         "id": complaint.id,
-        "bill_id": complaint.bill_id,
+        "bill_id": bill.public_id,
         "language": complaint.language,
         "body": complaint.body,
         "created_at": complaint.created_at.isoformat(),

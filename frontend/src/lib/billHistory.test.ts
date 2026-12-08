@@ -7,9 +7,13 @@ import {
   saveBillToHistory,
 } from "./billHistory";
 
+function pid(n: number): string {
+  return `testBillId${String(n).padStart(12, "0")}`;
+}
+
 function makeBill(id: number, checkedAtIso: string, overcharge: string | null = "15.00"): BillResult {
   return {
-    bill_id: id,
+    bill_id: pid(id),
     status: "done",
     shop_name: `Shop ${id}`,
     bill_date: "2026-12-01",
@@ -54,7 +58,7 @@ describe("billHistory", () => {
 
     const items = getBillHistory(now);
     expect(items).toHaveLength(5);
-    expect(items.map((x) => x.bill_id)).toEqual([7, 6, 5, 4, 3]);
+    expect(items.map((x) => x.bill_id)).toEqual([7, 6, 5, 4, 3].map(pid));
 
     const raw = JSON.parse(window.localStorage.getItem("billguard_recent_bills")!) as Record<
       string,
@@ -83,9 +87,18 @@ describe("billHistory", () => {
     saveBillToHistory(makeBill(2, freshIso), now);
 
     const items = getBillHistory(now);
-    expect(items.map((x) => x.bill_id)).toEqual([2]);
+    expect(items.map((x) => x.bill_id)).toEqual([pid(2)]);
 
     clearBillHistory();
+    expect(getBillHistory(now)).toEqual([]);
+  });
+
+  it("drops entries saved with old numeric ids", () => {
+    const now = Date.parse("2026-12-02T12:00:00Z");
+    window.localStorage.setItem(
+      "billguard_recent_bills",
+      JSON.stringify([{ bill_id: 7, checked_at: "2026-12-02T11:00:00Z", status: "done" }]),
+    );
     expect(getBillHistory(now)).toEqual([]);
   });
 });

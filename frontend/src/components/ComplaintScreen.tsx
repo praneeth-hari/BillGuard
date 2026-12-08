@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { generateComplaint } from "../api";
 import { useT } from "../i18n";
+import { shortBillId } from "../lib/billId";
 import type { BillFlag, ComplaintLanguage, ComplaintTone } from "../types";
 import { ReportHeader } from "./ReportHeader";
 import { WhereToSend } from "./WhereToSend";
 
 interface ComplaintScreenProps {
-  billId: number;
+  billId: string;
   flags?: BillFlag[];
   onBack: () => void;
 }
@@ -75,7 +76,7 @@ export function ComplaintScreen({ billId, flags = [], onBack }: ComplaintScreenP
 
   return (
     <section className="report-sheet" aria-labelledby="complaint-heading">
-      <ReportHeader title={t.reportTitle} subtitle={`${t.complaintSubtitlePrefix}${billId}`} />
+      <ReportHeader title={t.reportTitle} subtitle={`${t.complaintSubtitlePrefix}${shortBillId(billId)}`} />
 
       <div className="sheet-body">
         <div className="complaint-bar">

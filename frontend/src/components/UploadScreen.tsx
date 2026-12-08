@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { formatMoneyInr, useT } from "../i18n";
+import { shortBillId } from "../lib/billId";
 import { hoursUntilExpiry } from "../lib/billHistory";
 import type { BillHistoryEntry } from "../lib/billHistory";
 import { inspectImageFileQuality } from "../lib/imageQuality";
@@ -15,7 +16,7 @@ interface UploadScreenProps {
   queuedUpload?: QueuedUpload | null;
   onRemoveQueued?: () => void;
   history?: BillHistoryEntry[];
-  onOpenHistoryBill?: (billId: number) => void;
+  onOpenHistoryBill?: (billId: string) => void;
   onClearHistory?: () => void;
 }
 
@@ -283,7 +284,7 @@ export function UploadScreen({
             </div>
             <ul className="recent-bills-list">
               {history.map((item) => {
-                const title = item.shop_name || `${t.billNumberPrefix}${item.bill_id}`;
+                const title = item.shop_name || `${t.billNumberPrefix}${shortBillId(item.bill_id)}`;
                 const dateText = formatHistoryDate(item.bill_date ?? item.checked_at);
                 const overchargeNum = Number(item.total_possible_overcharge ?? 0);
                 const overchargeText =

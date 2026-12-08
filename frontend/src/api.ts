@@ -19,7 +19,7 @@ async function parseError(res: Response): Promise<string> {
   return `Request failed (${res.status})`;
 }
 
-export async function uploadBill(file: File): Promise<{ bill_id: number; status: string }> {
+export async function uploadBill(file: File): Promise<{ bill_id: string; status: string }> {
   const formData = new FormData();
   formData.append("file", file);
   const res = await fetch(apiUrl("/bills"), {
@@ -32,8 +32,8 @@ export async function uploadBill(file: File): Promise<{ bill_id: number; status:
   return res.json();
 }
 
-export async function getBill(billId: number, lang: Lang = "en"): Promise<BillResult> {
-  const res = await fetch(apiUrl(`/bills/${billId}?lang=${lang}`));
+export async function getBill(billId: string, lang: Lang = "en"): Promise<BillResult> {
+  const res = await fetch(apiUrl(`/bills/${encodeURIComponent(billId)}?lang=${lang}`));
   if (!res.ok) {
     throw new Error(await parseError(res));
   }
@@ -41,11 +41,11 @@ export async function getBill(billId: number, lang: Lang = "en"): Promise<BillRe
 }
 
 export async function generateComplaint(
-  billId: number,
+  billId: string,
   language: ComplaintLanguage,
   tone: ComplaintTone = "polite",
 ): Promise<ComplaintResponse> {
-  const res = await fetch(apiUrl(`/bills/${billId}/complaint`), {
+  const res = await fetch(apiUrl(`/bills/${encodeURIComponent(billId)}/complaint`), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ language, tone }),

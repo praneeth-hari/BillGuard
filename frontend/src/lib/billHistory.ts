@@ -1,7 +1,8 @@
 import type { BillResult, BillStatus } from "../types";
+import { isPublicBillId } from "./billId";
 
 export interface BillHistoryEntry {
-  bill_id: number;
+  bill_id: string;
   shop_name: string | null;
   bill_date: string | null;
   checked_at: string;
@@ -30,7 +31,7 @@ export function getBillHistory(now: number = Date.now()): BillHistoryEntry[] {
       if (
         item &&
         typeof item === "object" &&
-        typeof item.bill_id === "number" &&
+        isPublicBillId(item.bill_id) &&
         typeof item.checked_at === "string" &&
         !isExpired(item.checked_at, now)
       ) {

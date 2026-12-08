@@ -13,8 +13,10 @@ import * as imageQuality from "./lib/imageQuality";
 import { clearQueuedUpload, getQueuedUpload } from "./lib/offlineQueue";
 import type { BillResult } from "./types";
 
+const TEST_BILL_ID = "testBillId000000000007";
+
 const SAMPLE_BILL: BillResult = {
-  bill_id: 7,
+  bill_id: TEST_BILL_ID,
   status: "done",
   shop_name: "SAMPLE - Banyan Health Store (Demo)",
   bill_date: "2026-11-05",
@@ -245,7 +247,7 @@ describe("ResultsScreen", () => {
 describe("ProgressScreen", () => {
   it("shows elapsed seconds and a friendly message after 30s", () => {
     vi.useFakeTimers();
-    render(<ProgressScreen billId={7} status="ocr" error={null} onRetry={vi.fn()} />);
+    render(<ProgressScreen billId={TEST_BILL_ID} status="ocr" error={null} onRetry={vi.fn()} />);
 
     expect(screen.getByText(/Elapsed: 0s/)).toBeInTheDocument();
     act(() => {
@@ -258,7 +260,7 @@ describe("ProgressScreen", () => {
 
 describe("App routing & UploadScreen", () => {
   it("loads report directly when visiting /bills/<id>", async () => {
-    window.history.replaceState(null, "", "/bills/7");
+    window.history.replaceState(null, "", `/bills/${TEST_BILL_ID}`);
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify(SAMPLE_BILL), {
         status: 200,
@@ -310,7 +312,7 @@ describe("App routing & UploadScreen", () => {
   });
 
   it("switches language, updates <html lang>, and refetches the report", async () => {
-    window.history.replaceState(null, "", "/bills/7");
+    window.history.replaceState(null, "", `/bills/${TEST_BILL_ID}`);
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
       if (url.includes("lang=hi")) {
@@ -352,7 +354,7 @@ describe("App routing & UploadScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "हिन्दी" }));
     await waitFor(() => expect(document.documentElement.lang).toBe("hi"));
     expect(await screen.findByText("BillGuard मूल्य रिपोर्ट")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/bills/7?lang=hi"));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(`/bills/${TEST_BILL_ID}?lang=hi`));
   });
 
   it("shows non-blocking quality notice with Retake and Use this photo anyway", async () => {
@@ -397,13 +399,13 @@ describe("App routing & UploadScreen", () => {
       const url = String(input);
       if (url.endsWith("/bills") && init?.method === "POST") {
         return Promise.resolve(
-          new Response(JSON.stringify({ bill_id: 7, status: "queued" }), {
+          new Response(JSON.stringify({ bill_id: TEST_BILL_ID, status: "queued" }), {
             status: 202,
             headers: { "Content-Type": "application/json" },
           }),
         );
       }
-      if (url.includes("/bills/7")) {
+      if (url.includes(`/bills/${TEST_BILL_ID}`)) {
         return Promise.resolve(
           new Response(JSON.stringify(SAMPLE_BILL), {
             status: 200,
@@ -468,7 +470,7 @@ describe("App routing & UploadScreen", () => {
     fireEvent.click(rowBtn);
 
     expect(await screen.findByText("Dolo 650mg")).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/bills/7");
+    expect(window.location.pathname).toBe(`/bills/${TEST_BILL_ID}`);
 
     fireEvent.click(screen.getByRole("button", { name: "Check another bill" }));
     expect(await screen.findByText("Recent bills")).toBeInTheDocument();
@@ -485,7 +487,7 @@ describe("ComplaintScreen", () => {
       new Response(
         JSON.stringify({
           id: 1,
-          bill_id: 7,
+          bill_id: TEST_BILL_ID,
           language: "en",
           body: draftBody,
           created_at: "2026-12-01T10:05:00Z",
@@ -499,7 +501,7 @@ describe("ComplaintScreen", () => {
       configurable: true,
     });
 
-    render(<ComplaintScreen billId={7} onBack={vi.fn()} />);
+    render(<ComplaintScreen billId={TEST_BILL_ID} onBack={vi.fn()} />);
 
     expect(await screen.findByText(draftBody)).toBeInTheDocument();
 

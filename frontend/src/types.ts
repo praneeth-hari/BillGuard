@@ -55,7 +55,7 @@ export interface BillFlag {
 }
 
 export interface BillResult {
-  bill_id: number;
+  bill_id: string;
   status: BillStatus;
   shop_name?: string | null;
   bill_date?: string | null;
@@ -76,7 +76,7 @@ export type ComplaintTone = "polite" | "firm";
 
 export interface ComplaintResponse {
   id: number;
-  bill_id: number;
+  bill_id: string;
   language: ComplaintLanguage;
   body: string;
   created_at: string;

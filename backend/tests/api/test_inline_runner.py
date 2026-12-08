@@ -27,6 +27,11 @@ from pipeline.ocr.engine import upscale_image
 SAMPLES_DIR = Path(__file__).resolve().parents[3] / "eval" / "sample_bills"
 
 
+def _internal_id(session: Session, public_id: str) -> int:
+    """Map a public bill id back to the internal integer id (test helper)."""
+    return session.scalars(select(Bill.id).where(Bill.public_id == public_id)).one()
+
+
 @pytest.fixture()
 def inline_env(tmp_path: Path) -> Generator[sessionmaker[Session], None, None]:
     db_path = tmp_path / "bills.sqlite"
@@ -105,7 +110,7 @@ def test_inline_runner_processes_bill_and_records_job_events(
     assert status_val == "done"
     with inline_env() as s:
         events = s.scalars(
-            select(JobEvent).where(JobEvent.bill_id == bill_id).order_by(JobEvent.id)
+            select(JobEvent).where(JobEvent.bill_id == _internal_id(s, bill_id)).order_by(JobEvent.id)
         ).all()
         assert [e.stage for e in events] == ["ocr", "extracting", "matching", "checking"]
         assert all(e.status == "completed" for e in events)

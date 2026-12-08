@@ -66,6 +66,9 @@ class ExtractedLine:
     number_confidence: float | None = None
     recovered_field: str | None = None
     source: str = "rules"
+    # MRP printed on the bill for this line (same unit as unit_price), when the bill has
+    # both a Rate and an MRP column and the MRP was read confidently.
+    mrp: Decimal | None = None
 
 
 @dataclass(frozen=True)

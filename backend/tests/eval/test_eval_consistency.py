@@ -97,3 +97,27 @@ def test_cli_and_eval_give_identical_flags_on_committed_bills(tmp_path: Path) ->
         assert f"Total possible overcharge: Rs. {total:.2f}" in proc.stdout
 
     engine.dispose()
+
+
+def test_demo_sample_bill_flags_printed_mrp_overcharge(tmp_path: Path) -> None:
+    """The web app's "Try a sample bill" image shows a ₹30.00 overcharge from its printed MRP."""
+    db_path = tmp_path / "fixture.sqlite"
+    _build_fixture_sqlite(db_path)
+    engine = create_engine(f"sqlite:///{db_path.resolve()}")
+    try:
+        with sessionmaker(bind=engine)() as session:
+            _, items, flags, total = check_bill_image(
+                ROOT_DIR / "frontend" / "public" / "sample-bill.png", session
+            )
+    finally:
+        engine.dispose()
+
+    avomine = items[0]
+    assert avomine.mrp == Decimal("55.98")
+    assert avomine.mrp_source == "bill"
+    overcharges = [f for f in flags if f.severity == "overcharge"]
+    assert [(f.check, f.line_no, f.amount) for f in overcharges] == [
+        ("above_mrp", 1, Decimal("30.00"))
+    ]
+    assert overcharges[0].evidence["mrp_source"] == "bill"
+    assert total == Decimal("30.00")

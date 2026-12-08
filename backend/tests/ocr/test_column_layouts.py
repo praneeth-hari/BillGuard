@@ -73,3 +73,53 @@ def test_expiry_formats_are_normalised() -> None:
     assert normalise_expiry("4/25") == "04/2025"
     assert normalise_expiry("06/2027") == "06/2027"
     assert normalise_expiry("garbage") is None
+
+
+def _rate_and_mrp_rows(
+    qty: str = "2", mrp: str = "55.98", rate: str = "70.98", amount: str = "141.96",
+    mrp_conf: float = 0.95, pack: str | None = None,
+) -> list[OcrRow]:
+    head = [("Item", 100, 200), ("Batch", 330, 380), ("Qty", 520, 560), ("MRP", 620, 660),
+            ("Rate", 720, 760), ("Amount", 820, 880)]
+    line = [("Avomine Tablet", 100, 240), ("B42041", 330, 400), (qty, 545, 560),
+            (mrp, 610, 660), (rate, 710, 760), (amount, 820, 880)]
+    if pack is not None:
+        head.insert(1, ("Pack", 260, 300))
+        line.insert(1, (pack, 270, 290))
+    header = _row(100, head)
+    boxes = [_box(t, x0, x1, 140, conf=mrp_conf if t == mrp else 0.95) for t, x0, x1 in line]
+    body = OcrRow(page=1, y_center=140, boxes=boxes, text=" ".join(t for t, _, _ in line),
+                  confidence=0.95)
+    footer = _row(200, [("Net Amount", 700, 800), (amount, 820, 880)])
+    return [header, body, footer]
+
+
+def test_printed_mrp_is_read_when_bill_has_rate_and_mrp_columns() -> None:
+    item = extract_bill_from_ocr(_rate_and_mrp_rows()).items[0]
+    assert item.unit_price == Decimal("70.98")
+    assert item.mrp == Decimal("55.98")
+
+
+def test_mrp_only_column_is_the_price_charged_not_a_limit() -> None:
+    header = _row(100, [("Item", 100, 200), ("Qty", 520, 560), ("MRP", 620, 660),
+                        ("Amount", 820, 880)])
+    body = _row(140, [("Avomine Tablet", 100, 240), ("2", 545, 560), ("55.98", 610, 660),
+                      ("111.96", 820, 880)])
+    item = extract_bill_from_ocr([header, body]).items[0]
+    assert item.unit_price == Decimal("55.98")
+    assert item.mrp is None
+
+
+def test_unsure_or_inconsistent_printed_mrp_is_not_used() -> None:
+    unsure = extract_bill_from_ocr(_rate_and_mrp_rows(mrp_conf=0.6)).items[0]
+    assert unsure.mrp is None
+    does_not_add_up = extract_bill_from_ocr(_rate_and_mrp_rows(amount="999.00")).items[0]
+    assert does_not_add_up.mrp is None
+
+
+def test_printed_pack_mrp_is_converted_to_the_per_unit_price() -> None:
+    # 30 tablets at 70.00 per strip of 10 = 210.00; printed MRP 60.00 per strip -> 6.00 each.
+    rows = _rate_and_mrp_rows(qty="30", mrp="60.00", rate="70.00", amount="210.00", pack="10")
+    item = extract_bill_from_ocr(rows).items[0]
+    assert item.unit_price == Decimal("7.00")
+    assert item.mrp == Decimal("6.00")

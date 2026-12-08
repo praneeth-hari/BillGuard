@@ -67,7 +67,7 @@ is refreshed by hand (NPPA publishes PDFs), not by a scheduler.
 | Check | Flags when | Severity | Money counted |
 |---|---|---|---|
 | `arithmetic` | qty × unit price ≠ line amount (± ₹1), or line amounts don't sum to the bill total, or GST is computed wrong | overcharge | difference |
-| `above_mrp` | charged unit price > MRP printed on the bill (an MRP from the dataset gives `review` only, because it may be out of date) | overcharge | (price − MRP) × qty |
+| `above_mrp` | charged unit price > MRP printed on the bill (read when the bill has both an MRP and a Rate column, converted per unit when a Pack column is used; an MRP from the dataset gives `review` only, because it may be out of date) | overcharge | (price − MRP) × qty |
 | `ceiling_price` | medicine matched to an NPPA scheduled formulation and unit price > ceiling price + allowed GST | overcharge | (price − allowed) × qty |
 | `duplicate` | same item (same drug/service, same date, same batch) billed more than once | review | not counted |
 | `generic_saving` | a Jan Aushadhi equivalent exists and is cheaper | info | not counted (shown as possible saving) |

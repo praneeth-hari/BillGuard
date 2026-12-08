@@ -117,7 +117,7 @@ def match_bill_data(
             if explicit_mrp is None and unit_res.reference_mrp is not None:
                 resolved_mrp = unit_res.reference_mrp
                 mrp_source = "dataset"
-            if unit_res.interpretation == "unclear":
+            if unit_res.interpretation == "unclear" and explicit_mrp is None:
                 extra_unverified.append(
                     Flag(
                         check="above_mrp",
@@ -380,6 +380,7 @@ def extraction_to_bill_dict(extraction: ExtractionResult) -> dict[str, Any]:
             ),
             "number_confidence": item.number_confidence,
             "recovered_field": item.recovered_field,
+            "mrp": str(item.mrp) if item.mrp is not None else None,
         }
         for item in extraction.items
     ]

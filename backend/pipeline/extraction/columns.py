@@ -47,6 +47,7 @@ _MONTHS = {
     "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12,
 }
 _TWO_PLACES = Decimal("0.01")
+_MRP_MIN_CONFIDENCE = 0.80
 _MANUFACTURER_RE = re.compile(r"^(mnf|mfg|mfr|manufacturer)\b", re.IGNORECASE)
 
 
@@ -271,7 +272,12 @@ def parse_rows_with_layout(
 
         if qty is not None and amount is not None and name_text:
             flush()
-            rate = _first_number(role_cell(cells, "rate")) or _first_number(role_cell(cells, "mrp"))
+            rate_pair = _first_number(role_cell(cells, "rate"))
+            mrp_pair = _first_number(role_cell(cells, "mrp"))
+            # With both columns, Rate is what was charged and MRP is the printed limit.
+            # With only an MRP column, the MRP is what was charged.
+            rate = rate_pair or mrp_pair
+            printed_mrp = mrp_pair if rate_pair is not None else None
             pack = _first_number(role_cell(cells, "pack"))
             expiry = None
             for text, _ in role_cell(cells, "expiry"):
@@ -285,6 +291,7 @@ def parse_rows_with_layout(
                 "expiry": expiry,
                 "qty": qty,
                 "rate": rate,
+                "mrp": printed_mrp,
                 "pack": pack,
                 "amount": amount,
                 "ocr_conf": min((c for _, c in used), default=row.confidence),
@@ -322,6 +329,7 @@ def _finish(entry: dict[str, object], line_no: int) -> ExtractedLine:
 
     number_conf = min(qty_conf, amount_conf)
     recovered: str | None = None
+    per_unit_of_pack = False
     if rate_pair is None:
         unit_price = _money(amount / qty) if qty > 0 else Decimal(0)
         recovered = "unit_price"
@@ -334,10 +342,21 @@ def _finish(entry: dict[str, object], line_no: int) -> ExtractedLine:
             unit_price = rate
         elif pack is not None and pack > 0 and abs(qty * rate / pack - amount) <= tolerance:
             unit_price = _money(rate / pack)
+            per_unit_of_pack = True
         else:
             # Neither reading reproduces the printed amount: keep the numbers, trust none.
             unit_price = rate
             number_conf = 0.0
+
+    # A printed MRP is kept only when it was read confidently and the line's numbers add up;
+    # otherwise the price checks fall back to "review" or "couldn't verify".
+    printed_mrp: Decimal | None = None
+    mrp_pair = entry.get("mrp")
+    if mrp_pair is not None and number_conf >= _MRP_MIN_CONFIDENCE:
+        mrp_value, mrp_conf = mrp_pair  # type: ignore[misc]
+        if mrp_conf >= _MRP_MIN_CONFIDENCE and mrp_value > 0:
+            pack = pack_pair[0] if pack_pair is not None else None  # type: ignore[index]
+            printed_mrp = _money(mrp_value / pack) if per_unit_of_pack and pack else mrp_value
 
     name = " ".join(part for part in entry["name"] if part).strip()  # type: ignore[union-attr]
     batch_parts = [b for b in entry["batch"] if b]  # type: ignore[union-attr]
@@ -358,4 +377,5 @@ def _finish(entry: dict[str, object], line_no: int) -> ExtractedLine:
         number_confidence=number_conf,
         recovered_field=recovered,
         source="columns",
+        mrp=printed_mrp,
     )

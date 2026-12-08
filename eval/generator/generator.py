@@ -109,6 +109,23 @@ def load_seed_drugs(db_path: Path) -> list[SeedDrug]:
     return drugs
 
 
+# (x, align) per column of the MRP table: left-aligned text, right-aligned numbers.
+_MRP_TABLE_COLUMNS: tuple[tuple[int, str], ...] = (
+    (32, "left"), (80, "left"), (330, "left"), (430, "left"),
+    (560, "right"), (660, "right"), (760, "right"), (880, "right"),
+)
+_MRP_TABLE_HEADINGS = ("S.No", "Item", "Batch", "Exp", "Qty", "MRP", "Rate", "Amount")
+
+
+def _draw_table_row(
+    draw: ImageDraw.ImageDraw, font: ImageFont.ImageFont, y: int, cells: tuple[str, ...]
+) -> None:
+    for (x, align), text in zip(_MRP_TABLE_COLUMNS, cells, strict=True):
+        if align == "right":
+            x = int(x - draw.textlength(text, font=font))
+        draw.text((x, y), text, fill="black", font=font)
+
+
 def _render_bill_image(bill: dict[str, Any], out_path: Path, rng: random.Random) -> None:
     width, height = 1020, 380 + 46 * len(bill["items"])
     img = Image.new("RGB", (width, height), "white")
@@ -129,22 +146,38 @@ def _render_bill_image(bill: dict[str, Any], out_path: Path, rng: random.Random)
     y += 32
     draw.line([(32, y), (width - 32, y)], fill="black", width=2)
     y += 12
-    draw.text(
-        (32, y),
-        f"{'S.No':<5} {'Item':<34} {'Batch':<10} {'Exp':<9} {'Qty':>5} {'Rate':>10} {'Amount':>11}",
-        fill="black",
-        font=font,
-    )
+    # Bills with an "mrp" on every item print an MRP column before Rate (like most real
+    # pharmacy bills), drawn as a table with each cell at a fixed position so values sit
+    # under their headings. The evaluation set has no MRP, so its images are unchanged.
+    print_mrp = all(item.get("mrp") for item in bill["items"])
+    if print_mrp:
+        _draw_table_row(draw, font, y, _MRP_TABLE_HEADINGS)
+    else:
+        draw.text(
+            (32, y),
+            f"{'S.No':<5} {'Item':<34} {'Batch':<10} {'Exp':<9} {'Qty':>5} {'Rate':>10} "
+            f"{'Amount':>11}",
+            fill="black",
+            font=font,
+        )
     y += 24
     draw.line([(32, y), (width - 32, y)], fill="black", width=1)
     y += 12
 
     for idx, item in enumerate(bill["items"], start=1):
-        line = (
-            f"{idx:<5} {item['name'][:32]:<34} {item['batch']:<10} "
-            f"{item['expiry']:<9} {item['qty']:>5} {item['unit_price']:>10} {item['amount']:>11}"
-        )
-        draw.text((32, y), line, fill="black", font=font)
+        if print_mrp:
+            cells = (
+                str(idx), item["name"][:32], item["batch"], item["expiry"], str(item["qty"]),
+                str(item["mrp"]), str(item["unit_price"]), str(item["amount"]),
+            )
+            _draw_table_row(draw, font, y, cells)
+        else:
+            line = (
+                f"{idx:<5} {item['name'][:32]:<34} {item['batch']:<10} "
+                f"{item['expiry']:<9} {item['qty']:>5} {item['unit_price']:>10} "
+                f"{item['amount']:>11}"
+            )
+            draw.text((32, y), line, fill="black", font=font)
         y += 36
 
     y += 12
@@ -383,3 +416,11 @@ def generate_bills(
         generated.append(json_path)
 
     return generated
+
+
+def render_bill_from_json(json_path: Path, out_path: Path, seed: int = 0) -> None:
+    """Render one bill JSON (for example the web app's demo sample) to a PNG."""
+    import json
+
+    bill = json.loads(json_path.read_text(encoding="utf-8"))
+    _render_bill_image(bill, out_path, random.Random(seed))

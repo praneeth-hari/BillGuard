@@ -11,7 +11,7 @@ test.describe("BillGuard E2E", () => {
 
     // a. Upload the bundled sample bill -> progress -> report
     await page.getByRole("button", { name: "Try a sample bill" }).click();
-    await expect(page).toHaveURL(/\/bills\/\d+$/);
+    await expect(page).toHaveURL(/\/bills\/[A-Za-z0-9_-]{16,}$/);
 
     await expect(page.locator(".med-name", { hasText: "Avomine" })).toBeVisible({
       timeout: 90_000,
@@ -89,7 +89,7 @@ test.describe("BillGuard E2E", () => {
     await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
 
-    await expect(page).toHaveURL(/\/bills\/\d+$/);
+    await expect(page).toHaveURL(/\/bills\/[A-Za-z0-9_-]{16,}$/);
     await expect(page.locator(".med-name", { hasText: "Avomine" })).toBeVisible({
       timeout: 90_000,
     });

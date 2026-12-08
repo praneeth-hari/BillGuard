@@ -101,7 +101,7 @@ Job states recorded for every bill:
 | Check | Flags when | Severity | Money counted |
 |---|---|---|---|
 | `arithmetic` | qty × unit price ≠ line amount (± ₹1), or lines don't add up to the bill total | overcharge | the difference |
-| `above_mrp` | charged unit price > MRP per unit | overcharge | (price − MRP) × qty |
+| `above_mrp` | charged unit price > MRP printed on the bill (read when the bill has both an MRP and a Rate column; an MRP from the medicine dataset gives "review" only, because it may be out of date) | overcharge | (price − MRP) × qty |
 | `ceiling_price` | medicine is an NPPA scheduled formulation and unit price > ceiling price + allowed GST | overcharge | (price − allowed) × qty |
 | `duplicate` | same medicine, same date, same batch (1-character OCR tolerance) billed twice | review | not counted |
 | `generic_saving` | a cheaper Jan Aushadhi equivalent exists with the same composition, strength, form and unit type (compared per unit) | info | shown as possible saving |

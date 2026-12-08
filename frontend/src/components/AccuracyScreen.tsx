@@ -127,6 +127,7 @@ export function AccuracyScreen({ onBack }: AccuracyScreenProps) {
           <li>{t.accuracyLimit1}</li>
           <li>{t.accuracyLimit2}</li>
           <li>{t.accuracyLimit3}</li>
+          <li>{t.accuracyLimit4}</li>
         </ul>
       </div>
     </section>

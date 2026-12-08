@@ -111,6 +111,16 @@ All money is `Decimal`, rounded half-up to 2 places. The total possible overchar
 
 ## Results so far
 
+**In short (8 December 2026).** All figures are for **synthetic bills**; BillGuard has not yet been scored on a labelled set of real bills.
+
+| Setup | Bills | Lines read correctly | Overcharge precision | Overcharge recall |
+|---|---:|---:|---:|---:|
+| **Hosted demo** (one reader, Render memory settings), CI set | 54 | **155 / 171 (90.6%)** | 1.000 | 0.361 |
+| CI gate on GitHub (one reader), CI set | 54 | 153 / 171 (89.5%) | 1.000 | 0.333 |
+| Local with the second reader, full set | 108 | 356 / 366 (97.3%) | 1.000 | 0.403 |
+
+No false alarms in any setup. Recall is deliberately low for two checks: synthetic bills print no MRP, and an MRP taken from the medicine dataset may be out of date, so `above_mrp` there gives "review" with no rupee amount. The loaded NPPA list is from 2020, so `ceiling_price` also gives "review" only. Both still appear on the report; neither is counted as a rupee overcharge. The history below explains how the reading figures were reached.
+
 **Two readers (2 December 2026):** BillGuard now reads every bill with two independent OCR engines: RapidOCR and OCRia-nano (LlamaIndex, run locally through LiteParse; see [third-party notices](docs/third-party-notices.md)). Where they agree the line is kept; where they differ, the reading whose quantity x rate reproduces the amount wins; when they differ and neither adds up, the line becomes "couldn't verify". Lines read correctly rose from 87.2% to 97.3% on the 108-bill set (poor scans 72.1% to 95.1%) and overall recall from 0.528 to 0.611, with precision 1.000 and no false alarms. This needs the optional `second-reader` extra (`pip install -e "backend[second-reader]"`, about 70 MB of model files); without it BillGuard falls back to the first reader alone. The hosted demo runs on the first reader only because of its 512 MB memory limit.
 
 **Reading improvements with one reader (2 December 2026):** lines read correctly rose from 70.5% to 87.2% on the 108-bill set (poor scans 42.6% to 72.1%), and overall recall from 0.486 to 0.528, with precision still 1.000. The gains came from repairing common OCR slips with fixed rules (a header with a misread letter, a name that swallowed its batch and expiry, decimals fused or split by a space, a quantity glued to the rate when quantity x rate reproduces the amount) and from matching names whose spaces were lost. Every price check now also treats a poorly read number column as "couldn't verify". Tried and rejected: a trained drug-name matcher (the matcher already resolved 99.7% of readable names, with no wrong matches), a learned layout classifier (the remaining misses are missing or misread cells), and image clean-up before OCR (removing speckle also removed decimal points and sharpening corrupted digits, so poor scans read worse: 78 and 76 of 122 lines against 88).
@@ -128,21 +138,21 @@ Evaluated on **108 synthetic bill images** (`full` set: 6 scenarios × 3 image q
 
 | Check (overcharge flags) | Planted | Precision | Recall | Review | Couldn't verify |
 |---|---:|---:|---:|---:|---:|
-| `above_mrp` | 18 | 1.000 | 0.833 | 0 | 3 |
+| `above_mrp` | 18 | 1.000 | 0.000 | 15 | 3 |
 | `arithmetic` | 36 | 1.000 | 0.806 | 0 | 6 |
 | `ceiling_price` | 18 | 1.000 | 0.000 | 15 | 3 |
-| **Overall** | **72** | **1.000** | **0.611** | **15** | **12** |
+| **Overall** | **72** | **1.000** | **0.403** | **30** | **12** |
 
 | Safety metric | Result |
 |---|---:|
 | False alarms on clean bills | **0 / 9 (0.0%)** |
-| Overall false alarms | **0 / 62 (0.0%)** |
+| Overall false alarms | **0 / 47 (0.0%)** |
 | Average time per bill | about 4.7 s with two readers |
 | Backend / Frontend unit / Browser end-to-end tests | 158 / 43 / 3 passing |
 
-Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources). Poor scans remain the hardest to read (95.1%).
+Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources), and the results page says so. Note on `above_mrp` recall (0.000): the synthetic bills print no MRP; since 8 December 2026 an MRP looked up in the medicine dataset only produces `review`, because it may be out of date (until then these 15 were counted as caught). Poor scans remain the hardest to read (95.1%).
 
-**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills, `ceiling_price` recall rises from 0.000 to 0.833 (15 of 18 planted errors caught), overall recall from 0.611 to 0.819, and precision stays 1.000 with 0 false alarms on clean bills (re-run on 2 December 2026 with two readers). So the check works; it needs a current reference list, and NPPA has not published a consolidated list since 2020.
+**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills, `ceiling_price` recall rises from 0.000 to 0.833 (15 of 18 planted errors caught), and precision stays 1.000 with 0 false alarms on clean bills (re-run on 2 December 2026 with two readers). So the check works; it needs a current reference list, and NPPA has not published a consolidated list since 2020.
 
 ## Web app
 

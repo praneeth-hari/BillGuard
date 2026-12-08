@@ -154,6 +154,7 @@ export interface Messages {
   accuracyLimit1: string;
   accuracyLimit2: string;
   accuracyLimit3: string;
+  accuracyLimit4: string;
   listenSummary: string;
   listenStop: string;
   listenNoVoice: string;

@@ -225,7 +225,14 @@ def build_flag_display(
         mrp = _fmt_rs(vc.get("mrp"))
         qty = _fmt_qty(vc.get("qty"))
         reference = _format_source_reference(ev, s["ref_mrp_bill"], lang=norm)
-        if severity == "review":
+        if severity == "review" and ev.get("mrp_source") == "dataset":
+            summary = (
+                s["above_mrp_dataset_review_summary"].format(unit_price=unit_price, mrp=mrp)
+                if unit_price and mrp
+                else message
+            )
+            calculation = s["not_calculated_review"]
+        elif severity == "review":
             summary = (
                 s["above_mrp_review_summary"].format(unit_price=unit_price, mrp=mrp)
                 if unit_price and mrp

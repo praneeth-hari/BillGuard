@@ -36,6 +36,10 @@ class LineItem:
     match: DrugMatch | None = None
     number_confidence: float | None = None
     expiry: date | None = None
+    # Where `mrp` came from: printed on the bill, or looked up in the medicine dataset.
+    # Only a printed MRP can support a money overcharge (principle 3).
+    mrp_source: Literal["bill", "dataset"] = "bill"
+    mrp_source_version: str | None = None
 
 
 @dataclass(frozen=True)

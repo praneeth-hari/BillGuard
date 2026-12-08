@@ -73,10 +73,20 @@ def test_cli_check_overcharged_bill_end_to_end() -> None:
     engine.dispose()
 
     checks = {(f.check, f.severity, f.line_no) for f in flags}
-    assert ("above_mrp", "overcharge", 1) in checks
+    # The bill prints no MRP, so the database MRP can only ask for review (no rupee amount).
+    assert ("above_mrp", "review", 1) in checks
+    assert ("above_mrp", "overcharge", 1) not in checks
+    mrp_flag = next(f for f in flags if f.check == "above_mrp" and f.line_no == 1)
+    assert mrp_flag.amount is None
+    assert mrp_flag.evidence["mrp_source"] == "dataset"
+    assert mrp_flag.evidence["source_version"] == "test-v1"
     assert ("arithmetic", "overcharge", 2) in checks
     assert ("duplicate", "review", 4) in checks
-    assert total == Decimal("35.73")
+    assert total == sum(
+        (f.amount for f in flags if f.severity == "overcharge" and f.amount is not None),
+        Decimal(0),
+    )
+    assert total < Decimal("35.73")
 
 
 def test_cli_check_ceiling_bill_per_pack_conversion() -> None:

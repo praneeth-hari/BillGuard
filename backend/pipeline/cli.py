@@ -8,9 +8,10 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.models import Drug
 from pipeline.extraction.ensemble import add_second_reading
 from pipeline.extraction.extractor import ExtractedLine, ExtractionResult, extract_bill_from_ocr
 from pipeline.llm_guard.guard import LlmClient, parse_unparsed_row_with_llm
@@ -86,6 +87,12 @@ def match_bill_data(
     if bill_as_of is None and raw_items:
         bill_as_of = _to_date(raw_items[0].get("date"))
 
+    drug_source_version = (
+        session.scalars(select(Drug.source_version).limit(1)).first()
+        if session is not None
+        else None
+    )
+
     for idx, raw in enumerate(raw_items, start=1):
         name = str(raw["name"])
         qty = Decimal(str(raw["qty"]))
@@ -102,12 +109,14 @@ def match_bill_data(
         drug_match = match_res.drug_match if match_res is not None else None
 
         resolved_mrp = explicit_mrp
+        mrp_source = "bill"
         matched_drug = match_res.drug if match_res is not None else None
         if match_res is not None:
             matched_drug, unit_res = select_best_variant_and_unit(match_res, unit_price)
             unit_interpretations[idx] = unit_res.interpretation
-            if explicit_mrp is None:
+            if explicit_mrp is None and unit_res.reference_mrp is not None:
                 resolved_mrp = unit_res.reference_mrp
+                mrp_source = "dataset"
             if unit_res.interpretation == "unclear":
                 extra_unverified.append(
                     Flag(
@@ -200,6 +209,8 @@ def match_bill_data(
                 unit_price=unit_price,
                 amount=amount,
                 mrp=resolved_mrp,
+                mrp_source=mrp_source,
+                mrp_source_version=drug_source_version if mrp_source == "dataset" else None,
                 batch=batch,
                 expiry=parse_expiry(raw.get("expiry")),
                 item_date=item_date,

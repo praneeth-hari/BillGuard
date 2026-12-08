@@ -1,5 +1,6 @@
 """Unit tests for the above_mrp check."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -127,3 +128,32 @@ def test_above_mrp_does_not_accuse_when_the_rate_was_not_read_reliably() -> None
 
     assert [f.severity for f in flags] == ["couldnt_verify"]
     assert flags[0].amount is None
+
+
+def test_above_mrp_from_dataset_mrp_is_review_with_no_money() -> None:
+    """A database MRP (bill prints none) never produces a rupee overcharge."""
+    item = replace(
+        _make_item(unit_price=Decimal("30.00"), mrp=Decimal("25.00"), qty=Decimal(3)),
+        mrp_source="dataset",
+        mrp_source_version="imd-2026-12",
+    )
+    ctx = BillContext(bill_total=None, gst_rate=Decimal("0.12"), items=[item])
+
+    flags = check_above_mrp(ctx)
+
+    assert len(flags) == 1
+    flag = flags[0]
+    assert flag.severity == "review"
+    assert flag.amount is None
+    assert flag.evidence["mrp_source"] == "dataset"
+    assert flag.evidence["source_version"] == "imd-2026-12"
+    assert "out of date" in flag.message
+
+
+def test_above_mrp_printed_mrp_overcharge_records_its_source() -> None:
+    """A printed MRP keeps the money flag and says where the MRP came from."""
+    item = _make_item(unit_price=Decimal("30.00"), mrp=Decimal("25.00"), qty=Decimal(1))
+    flags = check_above_mrp(BillContext(bill_total=None, gst_rate=Decimal("0.12"), items=[item]))
+
+    assert flags[0].severity == "overcharge"
+    assert flags[0].evidence["mrp_source"] == "bill"

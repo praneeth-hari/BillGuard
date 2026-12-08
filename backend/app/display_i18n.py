@@ -45,6 +45,11 @@ DISPLAY_STRINGS: dict[SupportedLang, dict[str, str]] = {
             "Unit price {unit_price} is higher than matched MRP {mrp}, "
             "but medicine match confidence is below 95%."
         ),
+        "above_mrp_dataset_review_summary": (
+            "Unit price {unit_price} is higher than the MRP {mrp} in our medicine database. "
+            "The bill prints no MRP and the database price may be out of date, "
+            "so check the MRP on the pack."
+        ),
         "above_mrp_summary": "Unit price {unit_price} is higher than MRP {mrp}.",
         "ceiling_stale_summary": (
             "NPPA ceiling price list is {age_days} days old "
@@ -104,6 +109,11 @@ DISPLAY_STRINGS: dict[SupportedLang, dict[str, str]] = {
             "प्रति इकाई मूल्य {unit_price} मिलान किए गए MRP {mrp} से अधिक है, "
             "लेकिन दवा मिलान का विश्वास स्तर 95% से कम है।"
         ),
+        "above_mrp_dataset_review_summary": (
+            "प्रति इकाई मूल्य {unit_price} हमारे दवा डेटाबेस के MRP {mrp} से अधिक है। "
+            "बिल पर MRP छपा नहीं है और डेटाबेस का मूल्य पुराना हो सकता है, "
+            "इसलिए पैक पर छपा MRP जांचें।"
+        ),
         "above_mrp_summary": "प्रति इकाई मूल्य {unit_price}, MRP {mrp} से अधिक है।",
         "ceiling_stale_summary": (
             "NPPA अधिकतम मूल्य सूची {age_days} दिन पुरानी है "
@@ -159,6 +169,11 @@ DISPLAY_STRINGS: dict[SupportedLang, dict[str, str]] = {
         "above_mrp_review_summary": (
             "యూనిట్ ధర {unit_price} సరిపోలిన MRP {mrp} కంటే ఎక్కువగా ఉంది, "
             "కానీ మందు సరిపోలిక నమ్మకం 95% కంటే తక్కువగా ఉంది."
+        ),
+        "above_mrp_dataset_review_summary": (
+            "యూనిట్ ధర {unit_price} మా మందుల డేటాబేస్‌లోని MRP {mrp} కంటే ఎక్కువగా ఉంది. "
+            "బిల్లుపై MRP ముద్రించలేదు, డేటాబేస్ ధర పాతది కావచ్చు, "
+            "కాబట్టి ప్యాక్‌పై ఉన్న MRPని చూడండి."
         ),
         "above_mrp_summary": "యూనిట్ ధర {unit_price}, MRP {mrp} కంటే ఎక్కువగా ఉంది.",
         "ceiling_stale_summary": (

@@ -217,3 +217,22 @@ def test_build_flag_display_all_checks_in_all_three_languages() -> None:
                 elif lang == "te":
                     assert "స్ట్రిప్‌కు" in out["summary"]
                     assert "ఫార్మసిస్ట్ లేదా డాక్టర్‌ను అడగండి" in out["summary"]
+
+
+def test_dataset_mrp_review_says_mrp_may_be_outdated_in_all_languages() -> None:
+    evidence = {
+        "bill_line_text": "Dolo 650 x2 @ 40.00",
+        "rule": "above_mrp",
+        "values_compared": {"unit_price": "40.00", "mrp": "34.27", "qty": "2"},
+        "formula": "unit_price > dataset_mrp (bill prints no MRP)",
+        "mrp_source": "dataset",
+        "source": "Indian Medicine Dataset",
+        "source_version": "imd-2026-12",
+    }
+    expected = {"en": "out of date", "hi": "पुराना", "te": "పాతది"}
+    for lang, phrase in expected.items():
+        display = build_flag_display(
+            check="above_mrp", severity="review", amount=None, evidence=evidence, lang=lang
+        )
+        assert phrase in display["summary"]
+        assert "imd-2026-12" in display["reference"]

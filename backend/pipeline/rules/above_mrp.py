@@ -43,6 +43,38 @@ def check_above_mrp(context: BillContext) -> list[Flag]:
                 )
                 continue
 
+            if item.mrp_source == "dataset":
+                # The bill prints no MRP. A database MRP may be out of date (prices of
+                # non-scheduled drugs can rise every year), so it never supports an accusation.
+                flags.append(
+                    Flag(
+                        check="above_mrp",
+                        severity="review",
+                        line_no=item.line_no,
+                        amount=None,
+                        evidence=build_evidence(
+                            bill_line_text=item.raw_text,
+                            rule="above_mrp",
+                            values_compared={
+                                "unit_price": str(round_money(item.unit_price)),
+                                "mrp": str(round_money(item.mrp)),
+                                "qty": str(item.qty),
+                            },
+                            formula="unit_price > dataset_mrp (bill prints no MRP)",
+                            mrp_source="dataset",
+                            source="Indian Medicine Dataset",
+                            source_version=item.mrp_source_version,
+                        ),
+                        message=(
+                            f"Line {item.line_no}: unit price {round_money(item.unit_price)} is "
+                            f"higher than the database MRP {round_money(item.mrp)}. The bill "
+                            "prints no MRP and the database price may be out of date; "
+                            "check the MRP on the pack."
+                        ),
+                    )
+                )
+                continue
+
             overcharge = round_money((item.unit_price - item.mrp) * item.qty)
             flags.append(
                 Flag(
@@ -59,6 +91,7 @@ def check_above_mrp(context: BillContext) -> list[Flag]:
                             "qty": str(item.qty),
                         },
                         formula="(unit_price - mrp) * qty",
+                        mrp_source="bill",
                     ),
                     message=(
                         f"Line {item.line_no}: unit price {item.unit_price} exceeds "

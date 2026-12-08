@@ -451,7 +451,7 @@ describe("App routing & UploadScreen", () => {
     saveBillToHistory({ ...SAMPLE_BILL, checked_at: freshIso });
 
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify(SAMPLE_BILL), {
+      new Response(JSON.stringify({ ...SAMPLE_BILL, checked_at: freshIso }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),

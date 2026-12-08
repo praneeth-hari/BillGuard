@@ -4,7 +4,8 @@ AI auditor for Indian hospital and pharmacy bills. A user uploads a bill photo o
 BillGuard extracts the line items, checks medicines against official government prices,
 flags possible overcharges with evidence, and drafts a complaint the user can send.
 
-> Status: design only. Nothing below is implemented yet.
+> Status (8 Dec 2026): implemented and deployed as a public demo. Where this document and
+> the code differ, the notes marked **As built** describe what actually runs.
 
 ## 1. Principles
 
@@ -26,7 +27,7 @@ flags possible overcharges with evidence, and drafts a complaint the user can se
 - Five checks (section 4).
 - Evidence panel per flag; total "possible overcharge" in rupees.
 - Complaint draft in English, Hindi and Telugu.
-- Optional login to keep bill history.
+- Bill history kept on the device (last 5, 24 hours); login was cut.
 - Evaluation harness with precision/recall per check.
 
 ### Out of scope
@@ -49,18 +50,24 @@ Redis queue
 Celery audit workers:
    OCR → line-item extraction → drug matching → rules engine → result
         (rules first, LLM fallback via LLM guard → Ollama)
-Celery beat scheduler: reference-data refresh, upload cleanup
-Prometheus + Grafana (optional)
+Celery beat scheduler: upload cleanup
 ```
 
 Everything except Caddy runs on a private Docker network.
+
+**As built:** the public demo runs as one container on Render: FastAPI with an in-process
+single-worker queue (`TASK_RUNNER=inline`), SQLite for bills, a read-only SQLite file for
+reference data, and a cleanup thread. That is the product shape. The Docker Compose stack
+above (Postgres, Redis, Celery, Caddy) is kept as an optional self-host setup. Prometheus and
+Grafana were dropped; the LLM fallback is off by default and runs only locally. Reference data
+is refreshed by hand (NPPA publishes PDFs), not by a scheduler.
 
 ## 4. Checks (rules engine)
 
 | Check | Flags when | Severity | Money counted |
 |---|---|---|---|
 | `arithmetic` | qty × unit price ≠ line amount (± ₹1), or line amounts don't sum to the bill total, or GST is computed wrong | overcharge | difference |
-| `above_mrp` | charged unit price > MRP per unit (from the bill or the dataset) | overcharge | (price − MRP) × qty |
+| `above_mrp` | charged unit price > MRP printed on the bill (an MRP from the dataset gives `review` only, because it may be out of date) | overcharge | (price − MRP) × qty |
 | `ceiling_price` | medicine matched to an NPPA scheduled formulation and unit price > ceiling price + allowed GST | overcharge | (price − allowed) × qty |
 | `duplicate` | same item (same drug/service, same date, same batch) billed more than once | review | not counted |
 | `generic_saving` | a Jan Aushadhi equivalent exists and is cheaper | info | not counted (shown as possible saving) |
@@ -76,7 +83,7 @@ Rules for every check:
 
 | Source | Use | Status (checked 1 Dec 2026) |
 |---|---|---|
-| NPPA ceiling prices (scheduled formulations, DPCO 2013; WPI revision effective 1 Apr 2026 plus later orders) | `ceiling_price` | Published as PDF orders on nppa.gov.in. No ready Excel found yet; needs a PDF-to-table ingestion step. Must store the order number and effective date per price. |
+| NPPA ceiling prices (scheduled formulations, DPCO 2013) | `ceiling_price` | Published as PDF orders on nppa.gov.in. Each price stores its order number and effective date. **As built:** the loaded list is dated 30 Sep 2020, so ceiling breaches are shown as `review` (reference older than 400 days) and the results page says so. Loading the current list is planned work. |
 | Jan Aushadhi (PMBJP) product list (~2,110 generics as of 31 Dec 2025) | `generic_saving` | Official list available as PDF (drug code, generic name, unit size). MRP column to be confirmed on janaushadhi.gov.in. |
 | Indian medicine dataset (junioralive/Indian-Medicine-Dataset, ~254k brands, MIT licence) | brand → composition, strength, pack size, MRP | Available as CSV/JSON, MIT licence. |
 
@@ -85,7 +92,7 @@ Reference data is versioned: every check result stores which dataset version it 
 ## 6. Data model (PostgreSQL)
 
 - `users` — id, email, password_hash, created_at (optional login)
-- `bills` — id, user_id (nullable), status, file_key, file_sha256, ocr_confidence,
+- `bills` — id, public_id (random link token), user_id (nullable), status, file_key, file_sha256, ocr_confidence,
   total_billed, total_possible_overcharge, created_at, expires_at
 - `line_items` — id, bill_id, line_no, raw_text, name, qty, unit_price, amount, mrp,
   batch, item_date, confidence, drug_id (nullable), match_score
@@ -109,14 +116,13 @@ Reference data is versioned: every check result stores which dataset version it 
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/bills` | Upload a bill; validates type and size (≤ 10 MB); returns `bill_id` |
-| GET | `/bills/{id}` | Status, line items, flags, totals |
-| POST | `/bills/{id}/complaint` | Draft a complaint; body: `{ "language": "en" \| "hi" \| "te" }` |
-| GET | `/bills` | Bill history (logged-in users only) |
-| POST | `/auth/register`, `/auth/login` | Optional login (FastAPI-Users, JWT) |
-| GET | `/health` | Liveness and dependency status |
+| POST | `/bills` | Upload a bill; validates type, size (≤ 10 MB), PDF pages (≤ 5) and image pixels; returns `bill_id` |
+| GET | `/bills/{bill_id}` | Status, line items, flags, totals, and the date of the loaded NPPA list |
+| POST | `/bills/{bill_id}/complaint` | Draft a complaint; body: `{ "language": "en" \| "hi" \| "te" }` |
+| GET | `/health` | Liveness and loaded reference-data versions |
 
-Rate limits on `POST /bills` and `/complaint`. Errors returned to clients never include
+`bill_id` is a random 128-bit token, the only way to open a bill; the database's integer id is
+never exposed. Login and server-side history were cut. Rate limits on `POST /bills`. Errors returned to clients never include
 stack traces or internal details.
 
 ## 9. LLM guard

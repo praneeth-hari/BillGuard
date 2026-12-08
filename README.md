@@ -111,7 +111,9 @@ All money is `Decimal`, rounded half-up to 2 places. The total possible overchar
 
 ## Results so far
 
-**Reading improvements (2 December 2026):** lines read correctly rose from 70.5% to 87.2% on the 108-bill set (poor scans 42.6% to 72.1%), and overall recall from 0.486 to 0.528, with precision still 1.000. The gains came from repairing common OCR slips with fixed rules (a header with a misread letter, a name that swallowed its batch and expiry, decimals fused or split by a space, a quantity glued to the rate when quantity x rate reproduces the amount) and from matching names whose spaces were lost. Every price check now also treats a poorly read number column as "couldn't verify". Tried and rejected: a trained drug-name matcher (the matcher already resolved 99.7% of readable names, with no wrong matches), a learned layout classifier (the remaining misses are missing or misread cells), and image clean-up before OCR (removing speckle also removed decimal points and sharpening corrupted digits, so poor scans read worse: 78 and 76 of 122 lines against 88).
+**Two readers (2 December 2026):** BillGuard now reads every bill with two independent OCR engines: RapidOCR and OCRia-nano (LlamaIndex, run locally through LiteParse; see [third-party notices](docs/third-party-notices.md)). Where they agree the line is kept; where they differ, the reading whose quantity x rate reproduces the amount wins; when they differ and neither adds up, the line becomes "couldn't verify". Lines read correctly rose from 87.2% to 97.3% on the 108-bill set (poor scans 72.1% to 95.1%) and overall recall from 0.528 to 0.611, with precision 1.000 and no false alarms. This needs the optional `second-reader` extra (`pip install -e "backend[second-reader]"`, about 70 MB of model files); without it BillGuard falls back to the first reader alone. The hosted demo runs on the first reader only because of its 512 MB memory limit.
+
+**Reading improvements with one reader (2 December 2026):** lines read correctly rose from 70.5% to 87.2% on the 108-bill set (poor scans 42.6% to 72.1%), and overall recall from 0.486 to 0.528, with precision still 1.000. The gains came from repairing common OCR slips with fixed rules (a header with a misread letter, a name that swallowed its batch and expiry, decimals fused or split by a space, a quantity glued to the rate when quantity x rate reproduces the amount) and from matching names whose spaces were lost. Every price check now also treats a poorly read number column as "couldn't verify". Tried and rejected: a trained drug-name matcher (the matcher already resolved 99.7% of readable names, with no wrong matches), a learned layout classifier (the remaining misses are missing or misread cells), and image clean-up before OCR (removing speckle also removed decimal points and sharpening corrupted digits, so poor scans read worse: 78 and 76 of 122 lines against 88).
 
 **Real bill layouts:** the figures above are for the synthetic bill layout. A trial on public sample bills showed real bills add pack-size, HSN, discount and tax columns, print MRP instead of rate, wrap product names and write expiry as `Jun-2019`. BillGuard now reads the header row and places each value under its column; a line is trusted only when quantity x rate (or / pack size) reproduces the printed amount, otherwise it says "couldn't verify". Very blurry photos and rows with no readable name are still left unread.
 
@@ -119,28 +121,28 @@ Evaluated on **108 synthetic bill images** (`full` set: 6 scenarios × 3 image q
 
 | Image quality | Lines read correctly |
 |---|---:|
-| Clean | 118 / 122 (96.7%) |
-| Phone photo | 113 / 122 (92.6%) |
-| Poor scan | 88 / 122 (72.1%) |
-| **Overall** | **319 / 366 (87.2%)** |
+| Clean | 122 / 122 (100.0%) |
+| Phone photo | 118 / 122 (96.7%) |
+| Poor scan | 116 / 122 (95.1%) |
+| **Overall** | **356 / 366 (97.3%)** |
 
 | Check (overcharge flags) | Planted | Precision | Recall | Review | Couldn't verify |
 |---|---:|---:|---:|---:|---:|
-| `above_mrp` | 18 | 1.000 | 0.778 | 1 | 3 |
-| `arithmetic` | 36 | 1.000 | 0.667 | 0 | 4 |
-| `ceiling_price` | 18 | 1.000 | 0.000 | 16 | 2 |
-| **Overall** | **72** | **1.000** | **0.528** | **17** | **9** |
+| `above_mrp` | 18 | 1.000 | 0.833 | 0 | 3 |
+| `arithmetic` | 36 | 1.000 | 0.806 | 0 | 6 |
+| `ceiling_price` | 18 | 1.000 | 0.000 | 15 | 3 |
+| **Overall** | **72** | **1.000** | **0.611** | **15** | **12** |
 
 | Safety metric | Result |
 |---|---:|
 | False alarms on clean bills | **0 / 9 (0.0%)** |
-| Overall false alarms | **0 / 54 (0.0%)** |
-| Average time per bill | about 4 s (3.8 s on the 54-bill CI set) |
-| Backend / Frontend unit / Browser end-to-end tests | 140 / 43 / 3 passing |
+| Overall false alarms | **0 / 62 (0.0%)** |
+| Average time per bill | about 4.7 s with two readers |
+| Backend / Frontend unit / Browser end-to-end tests | 158 / 43 / 3 passing |
 
-Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources). Poor scans remain the hardest to read (`72.1%`).
+Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources). Poor scans remain the hardest to read (95.1%).
 
-**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills, `ceiling_price` recall rises from 0.000 to 0.889 (16 of 18 planted errors caught), overall recall from 0.528 to 0.750, and precision stays 1.000 with 0 false alarms on clean bills (re-run on 2 December 2026 after the reading improvements). So the check works; it needs a current reference list, and NPPA has not published a consolidated list since 2020.
+**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills, `ceiling_price` recall rises from 0.000 to 0.833 (15 of 18 planted errors caught), overall recall from 0.611 to 0.819, and precision stays 1.000 with 0 false alarms on clean bills (re-run on 2 December 2026 with two readers). So the check works; it needs a current reference list, and NPPA has not published a consolidated list since 2020.
 
 ## Web app
 

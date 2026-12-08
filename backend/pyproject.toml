@@ -26,6 +26,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Second OCR reader (OCRia-nano via LiteParse); see docs/third-party-notices.md
+second-reader = ["liteparse"]
 dev = [
     "pytest",
     "ruff",

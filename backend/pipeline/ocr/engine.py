@@ -182,13 +182,15 @@ def deskew_image(image: Image.Image, boxes: list[OcrBox]) -> tuple[Image.Image, 
     return image, False
 
 
-def group_boxes_into_rows(boxes: list[OcrBox], page: int = 1) -> list[OcrRow]:
+def group_boxes_into_rows(
+    boxes: list[OcrBox], page: int = 1, tol_factor: float = 0.55
+) -> list[OcrRow]:
     """Group OCR boxes into horizontal rows sorted top-to-bottom, left-to-right."""
     if not boxes:
         return []
 
     med_h = float(median(b.height for b in boxes))
-    tol = max(6.0, med_h * 0.55)
+    tol = max(6.0, med_h * tol_factor)
 
     sorted_boxes = sorted(boxes, key=lambda b: b.y_center)
     groups: list[list[OcrBox]] = []

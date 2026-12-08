@@ -14,6 +14,7 @@ from app.db import ReferenceSessionLocal, SessionLocal
 from app.models import Bill, Flag, JobEvent, LineItem
 from app.storage import delete_upload, get_upload_path
 from pipeline.cli import extraction_to_bill_dict, match_bill_data, run_rules_on_matched
+from pipeline.extraction.ensemble import add_second_reading
 from pipeline.extraction.extractor import extract_bill_from_ocr
 from pipeline.ocr.engine import run_ocr
 from workers.celery_app import celery_app
@@ -60,7 +61,7 @@ def _run_audit_attempt(bill_id: int) -> tuple[str, int | None, Exception | None]
             session.add(current_event)
             session.commit()
 
-            extraction = extract_bill_from_ocr(ocr_rows)
+            extraction = add_second_reading(file_path, extract_bill_from_ocr(ocr_rows))
             bill_data = extraction_to_bill_dict(extraction)
             del ocr_rows
             gc.collect()

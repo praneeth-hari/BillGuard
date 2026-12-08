@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from pipeline.extraction.ensemble import add_second_reading
 from pipeline.extraction.extractor import ExtractedLine, ExtractionResult, extract_bill_from_ocr
 from pipeline.llm_guard.guard import LlmClient, parse_unparsed_row_with_llm
 from pipeline.matching.matcher import (
@@ -404,7 +405,7 @@ def check_bill_image(
 ) -> tuple[ExtractionResult, list[LineItem], list[Flag], Decimal]:
     """Run OCR -> extraction -> (optional LLM fallback) -> matching -> rules."""
     ocr_rows = run_ocr(image_path, preprocess=preprocess, preprocess_mode=preprocess_mode)
-    extraction = extract_bill_from_ocr(ocr_rows)
+    extraction = add_second_reading(image_path, extract_bill_from_ocr(ocr_rows))
 
     if use_llm_fallback and extraction.unparsed_lines:
         recovered_items: list[ExtractedLine] = list(extraction.items)

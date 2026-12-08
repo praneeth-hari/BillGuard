@@ -17,6 +17,8 @@ from app.db import get_db, get_reference_session
 from app.display import build_flag_display
 from app.models import Bill, CeilingPrice
 from app.storage import (
+    MAX_UPLOAD_BYTES,
+    UnreadableUploadError,
     UnsupportedFileTypeError,
     UploadTooLargeError,
     compute_sha256,
@@ -54,12 +56,33 @@ def _check_rate_limit(client_ip: str) -> None:
 
 def _get_client_ip(request: Request) -> str:
     if settings.TRUST_PROXY:
+        # Cloudflare (in front of Render) overwrites this header, so a client cannot forge it.
+        cf_ip = request.headers.get("cf-connecting-ip", "").strip()
+        if cf_ip:
+            return cf_ip
+        # Render appends the connecting address to X-Forwarded-For and keeps whatever the
+        # client sent, so only the rightmost entry is trustworthy; the leftmost is forgeable.
         xff = request.headers.get("x-forwarded-for")
         if xff:
-            first_ip = xff.split(",")[0].strip()
-            if first_ip:
-                return first_ip
+            last_ip = xff.split(",")[-1].strip()
+            if last_ip:
+                return last_ip
     return request.client.host if request.client else "unknown"
+
+
+_READ_CHUNK_BYTES = 1024 * 1024
+
+
+async def _read_capped(file: UploadFile) -> bytes | None:
+    """Read the upload in chunks; return None as soon as it passes MAX_UPLOAD_BYTES."""
+    chunks: list[bytes] = []
+    total = 0
+    while chunk := await file.read(_READ_CHUNK_BYTES):
+        total += len(chunk)
+        if total > MAX_UPLOAD_BYTES:
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
@@ -72,8 +95,10 @@ async def upload_bill(
     client_ip = _get_client_ip(request)
     _check_rate_limit(client_ip)
 
-    data = await file.read()
+    data = await _read_capped(file)
     try:
+        if data is None:
+            raise UploadTooLargeError("Upload exceeds the size limit.")
         file_key = save_upload(data)
     except UploadTooLargeError as exc:
         raise HTTPException(
@@ -85,6 +110,8 @@ async def upload_bill(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unsupported file type. Only JPEG, PNG, and PDF are accepted.",
         ) from exc
+    except UnreadableUploadError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     now = datetime.now(UTC)
     bill = Bill(

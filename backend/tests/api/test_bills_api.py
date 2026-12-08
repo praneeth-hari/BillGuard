@@ -25,6 +25,17 @@ SAMPLES_DIR = Path(__file__).resolve().parents[3] / "eval" / "sample_bills"
 
 
 
+def _png_bytes(size: tuple[int, int] = (8, 8)) -> bytes:
+    """A real, tiny PNG (uploads are now opened to check their size)."""
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", size, "white").save(buf, format="PNG")
+    return buf.getvalue()
+
+
 def _internal_id(session: Session, public_id: str) -> int:
     """Map a public bill id back to the internal integer id (test helper)."""
     return session.scalars(select(Bill.id).where(Bill.public_id == public_id)).one()
@@ -140,7 +151,7 @@ def test_upload_validation_and_rate_limit(test_env: sessionmaker[Session]) -> No
 
     settings.RATE_LIMIT_PER_MINUTE = 2
     reset_rate_limiter()
-    valid_png = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+    valid_png = _png_bytes()
     with patch("app.routers.bills.enqueue_bill_audit"):
         assert client.post("/bills", files={"file": ("a.png", valid_png, "image/png")}).status_code == 202
         assert client.post("/bills", files={"file": ("b.png", valid_png, "image/png")}).status_code == 202
@@ -152,7 +163,7 @@ def test_audit_bill_retries_and_marks_failed_with_job_event(
     test_env: sessionmaker[Session],
 ) -> None:
     """A stage raising an error retries and marks bill failed with a safe JobEvent error."""
-    valid_png = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+    valid_png = _png_bytes()
     file_key = save_upload(valid_png)
 
     with test_env() as s:
@@ -185,7 +196,7 @@ def test_delete_expired_uploads_removes_expired_and_keeps_fresh(
 ) -> None:
     """delete_expired_uploads deletes expired bills + files and keeps unexpired ones."""
     fixed_now = datetime(2026, 12, 1, 12, 0, 0, tzinfo=UTC)
-    png_bytes = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+    png_bytes = _png_bytes()
     expired_key = save_upload(png_bytes)
     fresh_key = save_upload(png_bytes)
 
@@ -280,7 +291,7 @@ def test_bill_links_are_unguessable(test_env: sessionmaker[Session]) -> None:
     """Uploads return random public ids; integer ids never open a bill or its complaint."""
     client = TestClient(app)
     reset_rate_limiter()
-    valid_png = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+    valid_png = _png_bytes()
     with patch("app.routers.bills.enqueue_bill_audit"):
         first = client.post("/bills", files={"file": ("a.png", valid_png, "image/png")}).json()
         second = client.post("/bills", files={"file": ("b.png", valid_png, "image/png")}).json()
@@ -337,3 +348,38 @@ def test_bill_reports_outdated_ceiling_list(test_env: sessionmaker[Session]) -> 
     assert data["ceiling_list_date"] == "2020-09-30"
     assert data["ceiling_list_outdated"] is True
 
+
+def _pdf_bytes(pages: int, size_points: tuple[float, float] = (595, 842)) -> bytes:
+    import io
+
+    import pypdfium2 as pdfium
+
+    pdf = pdfium.PdfDocument.new()
+    for _ in range(pages):
+        pdf.new_page(*size_points)
+    buf = io.BytesIO()
+    pdf.save(buf)
+    pdf.close()
+    return buf.getvalue()
+
+
+def test_upload_rejects_files_that_would_exhaust_memory(test_env: sessionmaker[Session]) -> None:
+    """Too many PDF pages, giant PDF pages, giant images and broken files get a 400."""
+    client = TestClient(app)
+    reset_rate_limiter()
+    cases = {
+        "six_pages.pdf": (_pdf_bytes(6), "application/pdf", "at most 5"),
+        "huge_page.pdf": (_pdf_bytes(1, (14400, 14400)), "application/pdf", "too large"),
+        "broken.pdf": (b"%PDF-1.7 not really a pdf", "application/pdf", "could not be opened"),
+        "huge.png": (_png_bytes((7000, 7000)), "image/png", "too large"),
+        "broken.png": (b"\x89PNG\r\n\x1a\n" + b"0" * 16, "image/png", "could not be opened"),
+    }
+    with patch("app.routers.bills.enqueue_bill_audit"):
+        for name, (data, mime, phrase) in cases.items():
+            resp = client.post("/bills", files={"file": (name, data, mime)})
+            assert resp.status_code == 400, name
+            assert phrase in resp.json()["detail"], name
+            reset_rate_limiter()
+
+        ok = client.post("/bills", files={"file": ("a4.pdf", _pdf_bytes(2), "application/pdf")})
+        assert ok.status_code == 202

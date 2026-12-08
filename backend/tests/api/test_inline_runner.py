@@ -184,7 +184,7 @@ def test_cleanup_with_fixed_clock(inline_env: sessionmaker[Session]) -> None:
         assert [b.file_key for b in remaining] == ["fresh.png"]
 
 
-def test_trust_proxy_uses_first_x_forwarded_for_and_health_reports_versions(
+def test_trust_proxy_uses_last_forwarded_hop_and_health_reports_versions(
     inline_env: sessionmaker[Session],
 ) -> None:
     client = TestClient(app)
@@ -192,31 +192,28 @@ def test_trust_proxy_uses_first_x_forwarded_for_and_health_reports_versions(
     assert health.status_code == 200
     assert health.json()["reference_data"]["drugs"] == ["imd-test"]
 
+    img_bytes = (SAMPLES_DIR / "bill_004.png").read_bytes()
+
+    def post(headers: dict[str, str]) -> int:
+        return client.post(
+            "/bills",
+            files={"file": ("bill_004.png", img_bytes, "image/png")},
+            headers=headers,
+        ).status_code
+
     with (
         patch.object(settings, "TRUST_PROXY", True),
         patch.object(settings, "RATE_LIMIT_PER_MINUTE", 1),
         patch("app.routers.bills.enqueue_bill_audit"),
     ):
-        img_bytes = (SAMPLES_DIR / "bill_004.png").read_bytes()
-        r1 = client.post(
-            "/bills",
-            files={"file": ("bill_004.png", img_bytes, "image/png")},
-            headers={"X-Forwarded-For": "203.0.113.10, 10.0.0.1"},
-        )
-        assert r1.status_code == 202
-        r2 = client.post(
-            "/bills",
-            files={"file": ("bill_004.png", img_bytes, "image/png")},
-            headers={"X-Forwarded-For": "203.0.113.10, 10.0.0.2"},
-        )
-        assert r2.status_code == 429
-        # Different forwarded client IP is not blocked
-        r3 = client.post(
-            "/bills",
-            files={"file": ("bill_004.png", img_bytes, "image/png")},
-            headers={"X-Forwarded-For": "203.0.113.11"},
-        )
-        assert r3.status_code == 202
+        assert post({"X-Forwarded-For": "203.0.113.10, 198.51.100.7"}) == 202
+        # A forged leftmost entry does not reset the limit: the proxy-added hop is the same.
+        assert post({"X-Forwarded-For": "1.2.3.4, 198.51.100.7"}) == 429
+        # A different real client (different proxy-added hop) is not blocked.
+        assert post({"X-Forwarded-For": "203.0.113.10, 198.51.100.8"}) == 202
+        # Cloudflare's client header wins when present.
+        assert post({"CF-Connecting-IP": "192.0.2.50", "X-Forwarded-For": "x, 198.51.100.7"}) == 202
+        assert post({"CF-Connecting-IP": "192.0.2.50", "X-Forwarded-For": "y, 198.51.100.9"}) == 429
 
 
 def test_upscale_image_caps_longest_side_at_2400px() -> None:

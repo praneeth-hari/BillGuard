@@ -2,25 +2,27 @@
 
 import time
 from collections import defaultdict, deque
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.complaints.service import generate_and_save_complaint
 from app.config import settings
-from app.db import get_db
+from app.db import get_db, get_reference_session
 from app.display import build_flag_display
-from app.models import Bill
+from app.models import Bill, CeilingPrice
 from app.storage import (
     UnsupportedFileTypeError,
     UploadTooLargeError,
     compute_sha256,
     save_upload,
 )
+from pipeline.rules.constants import MAX_REFERENCE_AGE_DAYS
 from workers.tasks import enqueue_bill_audit
 
 router = APIRouter(prefix="/bills", tags=["bills"])
@@ -103,6 +105,43 @@ async def upload_bill(
     return {"bill_id": bill.public_id, "status": bill.status}
 
 
+_CEILING_DATE_TTL_SECONDS = 3600.0
+_ceiling_date_cache: tuple[float, date | None] | None = None
+
+
+def reset_reference_cache() -> None:
+    """Forget the cached NPPA list date (for tests and after reloading reference data)."""
+    global _ceiling_date_cache
+    _ceiling_date_cache = None
+
+
+def _newest_ceiling_date() -> date | None:
+    """Newest effective date in the loaded NPPA list; read at most once an hour."""
+    global _ceiling_date_cache
+    now = time.monotonic()
+    if _ceiling_date_cache is not None and now - _ceiling_date_cache[0] < _CEILING_DATE_TTL_SECONDS:
+        return _ceiling_date_cache[1]
+    try:
+        with get_reference_session() as session:
+            newest = session.scalar(select(func.max(CeilingPrice.effective_date)))
+    except SQLAlchemyError:
+        newest = None
+    _ceiling_date_cache = (now, newest)
+    return newest
+
+
+def _ceiling_list_info() -> dict[str, Any]:
+    """Date of the newest loaded NPPA ceiling list, and whether it is too old to accuse with."""
+    newest = _newest_ceiling_date()
+    if newest is None:
+        return {"ceiling_list_date": None, "ceiling_list_outdated": False}
+    age_days = (datetime.now(UTC).date() - newest).days
+    return {
+        "ceiling_list_date": newest.isoformat(),
+        "ceiling_list_outdated": age_days > MAX_REFERENCE_AGE_DAYS,
+    }
+
+
 def _get_bill_or_404(db: Session, public_id: str) -> Bill:
     """Look a bill up by its unguessable public id; integer ids are never accepted."""
     bill = db.scalars(select(Bill).where(Bill.public_id == public_id)).first()
@@ -183,6 +222,7 @@ def get_bill(
             else None
         ),
         "couldnt_verify_count": couldnt_verify_count,
+        **_ceiling_list_info(),
         "line_items": line_items,
         "flags": flags,
         "created_at": bill.created_at.isoformat(),

@@ -16,7 +16,7 @@ from app.config import settings
 from app.db import Base, get_db
 from app.main import app
 from app.models import Bill, Drug, Flag, JobEvent, LineItem
-from app.routers.bills import reset_rate_limiter
+from app.routers.bills import reset_rate_limiter, reset_reference_cache
 from app.storage import MAX_UPLOAD_BYTES, get_upload_path, save_upload
 from workers.celery_app import celery_app
 from workers.tasks import audit_bill, delete_expired_uploads
@@ -84,7 +84,11 @@ def test_env(tmp_path: Path) -> Generator[sessionmaker[Session], None, None]:
     settings.RATE_LIMIT_PER_MINUTE = 10
     celery_app.conf.task_always_eager = True
 
-    with patch("workers.tasks.SessionLocal", session_factory):
+    reset_reference_cache()
+    with (
+        patch("workers.tasks.SessionLocal", session_factory),
+        patch("app.routers.bills.get_reference_session", side_effect=lambda: session_factory()),
+    ):
         try:
             yield session_factory
         finally:
@@ -295,4 +299,41 @@ def test_bill_links_are_unguessable(test_env: sessionmaker[Session]) -> None:
         assert client.get(f"/bills/{int_id}").status_code == 404
         resp = client.post(f"/bills/{int_id}/complaint", json={"language": "en"})
         assert resp.status_code == 404
+
+
+def test_bill_reports_outdated_ceiling_list(test_env: sessionmaker[Session]) -> None:
+    """The bill response says when the loaded NPPA list is too old to accuse with."""
+    from datetime import date
+
+    from app.models import CeilingPrice
+
+    with test_env() as s:
+        s.add(
+            CeilingPrice(
+                formulation="paracetamol 650 mg",
+                strength="650 mg",
+                form="tablet",
+                unit="1 Tablet",
+                ceiling_price=Decimal("1.80"),
+                order_no="DPCO 2013 (Updated 30.09.2020)",
+                effective_date=date(2020, 9, 30),
+                source_version="nppa-dpco-2020-09",
+            )
+        )
+        bill = Bill(
+            status="done",
+            file_key="k",
+            file_sha256="0" * 64,
+            created_at=datetime.now(UTC),
+            expires_at=datetime.now(UTC) + timedelta(hours=24),
+        )
+        s.add(bill)
+        s.commit()
+        public_id = bill.public_id
+
+    reset_reference_cache()
+    data = TestClient(app).get(f"/bills/{public_id}").json()
+
+    assert data["ceiling_list_date"] == "2020-09-30"
+    assert data["ceiling_list_outdated"] is True
 

@@ -97,6 +97,7 @@ export interface Messages {
   billTotalFallback: string;
   footerSourcesLabel: string;
   footerSourcesFallback: string;
+  ceilingListOutdatedNotice: string;
   footerTotalBilled: string;
   printDisclaimer: string;
   checkAnotherBill: string;

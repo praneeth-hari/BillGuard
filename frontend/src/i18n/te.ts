@@ -95,6 +95,8 @@ export const te: Messages = {
   billLevelChecksHeading: "బిల్లు స్థాయి తనిఖీలు",
   billTotalFallback: "బిల్లు మొత్తం",
   footerSourcesLabel: "ఆధారాలు:",
+  ceilingListOutdatedNotice:
+    "సీలింగ్ ధర తనిఖీ {date} నాటి NPPA జాబితాను ఉపయోగిస్తుంది. కొత్త జాబితా లోడ్ అయ్యే వరకు సీలింగ్ ధర ఫలితాలు పరిశీలన కోసం మాత్రమే.",
   footerSourcesFallback: "బిల్లుపై ముద్రించిన MRP · భారతీయ మందుల డేటాసెట్ · NPPA DPCO 2013",
   footerTotalBilled: "మొత్తం బిల్లు:",
   printDisclaimer: "BillGuard ద్వారా రూపొందించబడింది. ఇది న్యాయ సలహా కాదు.",

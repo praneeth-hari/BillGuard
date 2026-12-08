@@ -271,6 +271,24 @@ describe("App routing & UploadScreen", () => {
     render(<App />);
     expect(await screen.findByText("Dolo 650mg")).toBeInTheDocument();
     expect(screen.getByText("High (+₹15.00)")).toBeInTheDocument();
+    expect(screen.queryByText(/for review only/)).toBeNull();
+  });
+
+  it("shows the outdated NPPA list notice only when the server says so", async () => {
+    window.history.replaceState(null, "", `/bills/${TEST_BILL_ID}`);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ...SAMPLE_BILL,
+          ceiling_list_date: "2020-09-30",
+          ceiling_list_outdated: true,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<App />);
+    expect(await screen.findByText(/NPPA list dated .*2020.*for review only/)).toBeInTheDocument();
   });
 
   it("uploads bundled sample bill when Try a sample bill is clicked", async () => {

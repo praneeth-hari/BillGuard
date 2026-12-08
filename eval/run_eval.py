@@ -422,18 +422,23 @@ def run_evaluation(
         reason_str = "; ".join(reasons) if reasons else "all lines and checks passed"
         md_lines.append(f"- **{fname}** ({diff}): {reason_str}")
 
-    md_lines.extend(
-        [
-            "",
-            "## Why ceiling_price recall is 0",
-            "",
-            ("The loaded NPPA ceiling price list is dated `2020-09-30` (`nppa-dpco-2020-09`). "
-            "By design (Principle 3: uncertain means couldn't verify / review, never an accusation), "
-            "any ceiling-price reference older than `MAX_REFERENCE_AGE_DAYS = 400` relative to the "
-            "bill date (`2026-11-*`) is downgraded to `review` with no rupee amount instead of an "
-            "`overcharge` flag."),
-        ]
-    )
+    notes: list[str] = []
+    ceiling_summary = per_check_summary.get("ceiling_price", {})
+    if ceiling_summary.get("planted") and not ceiling_summary.get("tp"):
+        notes.append(
+            "- **ceiling_price recall is 0:** the NPPA list in this reference data is older than "
+            "`MAX_REFERENCE_AGE_DAYS` relative to the bill dates, so ceiling breaches are shown as "
+            "`review` with no rupee amount (principle 3), not counted as caught."
+        )
+    above_summary = per_check_summary.get("above_mrp", {})
+    if above_summary.get("review"):
+        notes.append(
+            "- **above_mrp review:** these synthetic bills print no MRP. An MRP looked up in the "
+            "medicine dataset may be out of date, so it produces `review` with no rupee amount; "
+            "only an MRP printed on the bill can produce an `overcharge`."
+        )
+    if notes:
+        md_lines.extend(["", "## Notes on these numbers", "", *notes])
 
     report = "\n".join(md_lines) + "\n"
     out_md.parent.mkdir(parents=True, exist_ok=True)

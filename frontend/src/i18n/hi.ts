@@ -95,6 +95,8 @@ export const hi: Messages = {
   billLevelChecksHeading: "बिल-स्तरीय जांच",
   billTotalFallback: "बिल कुल",
   footerSourcesLabel: "स्रोत:",
+  ceilingListOutdatedNotice:
+    "सीलिंग मूल्य जांच {date} की NPPA सूची का उपयोग करती है। नई सूची लोड होने तक सीलिंग मूल्य के परिणाम केवल जांच के लिए हैं।",
   footerSourcesFallback: "बिल पर छपा MRP · भारतीय दवा डेटासेट · NPPA DPCO 2013",
   footerTotalBilled: "कुल बिल राशि:",
   printDisclaimer: "BillGuard द्वारा निर्मित। यह कानूनी सलाह नहीं है।",

@@ -531,6 +531,14 @@ export function ResultsScreen({ bill, onDraftComplaint, onStartOver }: ResultsSc
       <AskAboutBill bill={bill} genericSavingTotal={genericSavingTotal} />
 
       <footer className="report-footer">
+        {bill.ceiling_list_outdated && bill.ceiling_list_date && (
+          <p className="report-notice" role="note">
+            {t.ceilingListOutdatedNotice.replace(
+              "{date}",
+              formatDateLabel(bill.ceiling_list_date) ?? bill.ceiling_list_date,
+            )}
+          </p>
+        )}
         <div className="report-footer-row">
           <div>
             <strong>{t.footerSourcesLabel}</strong>{" "}

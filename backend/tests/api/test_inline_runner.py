@@ -21,7 +21,7 @@ from app.config import settings
 from app.db import Base, get_db
 from app.main import app
 from app.models import Bill, Drug, JobEvent
-from app.routers.bills import reset_rate_limiter
+from app.routers.bills import reset_rate_limiter, reset_reference_cache
 from pipeline.ocr.engine import upscale_image
 
 SAMPLES_DIR = Path(__file__).resolve().parents[3] / "eval" / "sample_bills"
@@ -82,7 +82,9 @@ def inline_env(tmp_path: Path) -> Generator[sessionmaker[Session], None, None]:
         patch.object(tasks_mod, "SessionLocal", session_factory),
         patch.object(tasks_mod, "ReferenceSessionLocal", None),
         patch("app.main.get_reference_session", side_effect=lambda: session_factory()),
+        patch("app.routers.bills.get_reference_session", side_effect=lambda: session_factory()),
     ):
+        reset_reference_cache()
         yield session_factory
 
     app.dependency_overrides.clear()

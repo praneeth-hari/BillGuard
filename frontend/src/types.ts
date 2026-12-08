@@ -64,6 +64,9 @@ export interface BillResult {
   total_billed: string | null;
   total_possible_overcharge: string | null;
   couldnt_verify_count: number;
+  /** Newest NPPA ceiling list loaded on the server, and whether it is too old to accuse with. */
+  ceiling_list_date?: string | null;
+  ceiling_list_outdated?: boolean;
   line_items: LineItem[];
   flags: BillFlag[];
   created_at: string;

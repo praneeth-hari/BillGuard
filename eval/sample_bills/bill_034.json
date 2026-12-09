@@ -6,34 +6,34 @@
   "difficulty": "clean",
   "scenario": "ceiling_price",
   "gst_rate": "0.05",
-  "subtotal": "581.25",
-  "tax_total": "29.06",
+  "subtotal": "596.39",
+  "tax_total": "29.82",
   "discount_total": "0.00",
-  "bill_total": "610.31",
+  "bill_total": "626.21",
   "items": [
     {
-      "name": "Azoran Tablet",
+      "name": "Aziwok 500 Tablet 5's",
       "qty": 1,
-      "unit_price": "215.52",
-      "amount": "215.52",
+      "unit_price": "129.74",
+      "amount": "129.74",
       "batch": "C42341",
       "expiry": "12/2027",
       "date": "2026-11-07"
     },
     {
-      "name": "Aceclo Plus Tablet",
+      "name": "Acemiz Plus Tablet",
       "qty": 3,
-      "unit_price": "81.77",
-      "amount": "245.31",
+      "unit_price": "89.55",
+      "amount": "268.65",
       "batch": "B42342",
       "expiry": "12/2027",
       "date": "2026-11-07"
     },
     {
-      "name": "Alprax 0.5mg Tablet",
+      "name": "Aldigesic P 100mg/325mg Tablet",
       "qty": 2,
-      "unit_price": "60.21",
-      "amount": "120.42",
+      "unit_price": "99.00",
+      "amount": "198.00",
       "batch": "B42343",
       "expiry": "12/2027",
       "date": "2026-11-07"
@@ -43,7 +43,7 @@
     {
       "check": "ceiling_price",
       "line_no": 1,
-      "expected_overcharge": "3.00"
+      "expected_overcharge": "3.01"
     }
   ]
 }

@@ -6,10 +6,10 @@
   "difficulty": "phone_photo",
   "scenario": "duplicate",
   "gst_rate": "0.05",
-  "subtotal": "937.80",
-  "tax_total": "46.89",
+  "subtotal": "1206.15",
+  "tax_total": "60.31",
   "discount_total": "0.00",
-  "bill_total": "984.69",
+  "bill_total": "1266.46",
   "items": [
     {
       "name": "Ascoril D Plus Syrup Sugar Free",
@@ -21,19 +21,19 @@
       "date": "2026-11-23"
     },
     {
-      "name": "Ambrolite D Syrup",
+      "name": "Assurans Tablet",
       "qty": 1,
-      "unit_price": "106.20",
-      "amount": "106.20",
+      "unit_price": "180.00",
+      "amount": "180.00",
       "batch": "B42502",
       "expiry": "12/2027",
       "date": "2026-11-23"
     },
     {
-      "name": "Aciloc 300 Tablet",
+      "name": "Alkasol Oral Solution Sugar Free",
       "qty": 3,
-      "unit_price": "45.00",
-      "amount": "135.00",
+      "unit_price": "109.85",
+      "amount": "329.55",
       "batch": "B42503",
       "expiry": "12/2027",
       "date": "2026-11-23"

@@ -7,6 +7,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+from pipeline.matching.matcher import split_pack_marker
+
 
 def export_reference_subset(
     db_path: Path,
@@ -20,7 +22,8 @@ def export_reference_subset(
         for item in data.get("items", []):
             name = item.get("name")
             if name:
-                item_names.add(str(name))
+                # A printed pack size ("15's") is not part of the brand name in the dataset.
+                item_names.add(split_pack_marker(str(name))[0])
 
     con = sqlite3.connect(db_path)
     con.row_factory = sqlite3.Row
@@ -60,7 +63,7 @@ def export_reference_subset(
         if r["composition"] and r["strength"] and r["form"]
     }
 
-    ceiling_rows_seen: set[tuple[str, str, str, str]] = set()
+    ceiling_rows_seen: set[tuple[str, str, str, str, str]] = set()
     ceilings_out: list[dict[str, str | None]] = []
     for comp, strength, form in sorted(comp_keys):
         c_rows = cur.execute(
@@ -79,6 +82,7 @@ def export_reference_subset(
                 cr["strength"],
                 cr["form"],
                 cr["source_version"],
+                str(cr["ceiling_price"]),  # keep every pack-wise price: lookup uses the highest
             )
             if dedup_key in ceiling_rows_seen:
                 continue

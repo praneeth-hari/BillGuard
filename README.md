@@ -111,15 +111,16 @@ All money is `Decimal`, rounded half-up to 2 places. The total possible overchar
 
 ## Results so far
 
-**In short (8 December 2026).** All figures are for **synthetic bills**; BillGuard has not yet been scored on a labelled set of real bills.
+**In short (9 December 2026, branch `next`).** All figures are for **synthetic bills**; BillGuard has not yet been scored on a labelled set of real bills.
 
 | Setup | Bills | Lines read correctly | Overcharge precision | Overcharge recall |
 |---|---:|---:|---:|---:|
-| **Hosted demo** (one reader, Render memory settings), CI set | 54 | **155 / 171 (90.6%)** | 1.000 | 0.361 |
-| CI gate on GitHub (one reader), CI set | 54 | 153 / 171 (89.5%) | 1.000 | 0.333 |
-| Local with the second reader, full set | 108 | 356 / 366 (97.3%) | 1.000 | 0.417 |
+| CI gate on GitHub (one reader), CI set | 54 | 151 / 171 (88.3%) | 1.000 | 0.556 |
+| Local with the second reader, full set | 108 | 346 / 366 (94.5%) | 1.000 | 0.667 |
 
-No false alarms in any setup. Recall is deliberately low for two checks: synthetic bills print no MRP, and an MRP taken from the medicine dataset may be out of date, so `above_mrp` there gives "review" with no rupee amount. The loaded NPPA list is from 2020, so `ceiling_price` also gives "review" only. Both still appear on the report; neither is counted as a rupee overcharge. The history below explains how the reading figures were reached.
+The test bills were rebuilt on 9 December 2026 against the April 2026 NPPA prices, with the pack size printed on the ceiling-price bills as real bills do, so these figures are not comparable with earlier ones (the hosted demo on `main` still uses the older set and prices).
+
+No false alarms in any setup. Recall is deliberately low for two checks: synthetic bills print no MRP, and an MRP taken from the medicine dataset may be out of date, so `above_mrp` there gives "review" with no rupee amount. `ceiling_price` now uses the NPPA list effective 1 April 2026 and can give a rupee amount when the bill prints the pack size. `above_mrp` "review" is not counted as a rupee overcharge. The history below explains how the reading figures were reached.
 
 **Two readers (2 December 2026):** BillGuard now reads every bill with two independent OCR engines: RapidOCR and OCRia-nano (LlamaIndex, run locally through LiteParse; see [third-party notices](docs/third-party-notices.md)). Where they agree the line is kept; where they differ, the reading whose quantity x rate reproduces the amount wins; when they differ and neither adds up, the line becomes "couldn't verify". Lines read correctly rose from 87.2% to 97.3% on the 108-bill set (poor scans 72.1% to 95.1%) and overall recall from 0.528 to 0.611, with precision 1.000 and no false alarms. This needs the optional `second-reader` extra (`pip install -e "backend[second-reader]"`, about 70 MB of model files); without it BillGuard falls back to the first reader alone. The hosted demo runs on the first reader only because of its 512 MB memory limit.
 
@@ -131,28 +132,28 @@ Evaluated on **108 synthetic bill images** (`full` set: 6 scenarios × 3 image q
 
 | Image quality | Lines read correctly |
 |---|---:|
-| Clean | 122 / 122 (100.0%) |
-| Phone photo | 118 / 122 (96.7%) |
-| Poor scan | 116 / 122 (95.1%) |
-| **Overall** | **356 / 366 (97.3%)** |
+| Clean | 121 / 122 (99.2%) |
+| Phone photo | 115 / 122 (94.3%) |
+| Poor scan | 110 / 122 (90.2%) |
+| **Overall** | **346 / 366 (94.5%)** |
 
 | Check (overcharge flags) | Planted | Precision | Recall | Review | Couldn't verify |
 |---|---:|---:|---:|---:|---:|
-| `above_mrp` | 18 | 1.000 | 0.000 | 15 | 3 |
-| `arithmetic` | 36 | 1.000 | 0.833 | 0 | 5 |
-| `ceiling_price` | 18 | 1.000 | 0.000 | 6 | 12 |
-| **Overall** | **72** | **1.000** | **0.417** | **21** | **20** |
+| `above_mrp` | 18 | 1.000 | 0.000 | 13 | 5 |
+| `arithmetic` | 36 | 1.000 | 0.917 | 0 | 3 |
+| `ceiling_price` | 18 | 1.000 | 0.833 | 0 | 3 |
+| **Overall** | **72** | **1.000** | **0.667** | **13** | **11** |
 
 | Safety metric | Result |
 |---|---:|
 | False alarms on clean bills | **0 / 9 (0.0%)** |
-| Overall false alarms | **0 / 47 (0.0%)** |
+| Overall false alarms | **0 / 64 (0.0%)** |
 | Average time per bill | about 4.7 s with two readers |
-| Backend / Frontend unit / Browser end-to-end tests | 158 / 43 / 3 passing |
+| Backend / Frontend unit / Browser end-to-end tests | 179 / 45 / 3 passing |
 
-Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources), and the results page says so. Note on `above_mrp` recall (0.000): the synthetic bills print no MRP; since 8 December 2026 an MRP looked up in the medicine dataset only produces `review`, because it may be out of date (until then these 15 were counted as caught). Poor scans remain the hardest to read (95.1%).
+Note on `ceiling_price` (0.833): 15 of 18 caught; the other 3 are "couldn't verify" where the medicine's pack size or unit could not be settled. These bills print the pack size, which many real bills do not; without it the check does not guess. References older than 400 days are still downgraded to `review` (the April 2026 list stays current until about May 2027). Note on `above_mrp` recall (0.000): the synthetic bills print no MRP; since 8 December 2026 an MRP looked up in the medicine dataset only produces `review`, because it may be out of date (until then these 15 were counted as caught). Poor scans remain the hardest to read (90.2%).
 
-**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills, `ceiling_price` recall rises from 0.000 to 0.333 (6 of 18 planted errors caught), and precision stays 1.000 (re-run on 9 December 2026 with two readers). The other 12 are "couldn't verify". Until 9 December this figure was 15 of 18, because BillGuard picked the pack size that best fitted the billed price. It no longer does that: when a medicine is sold in several pack sizes and the bill prints none, as these synthetic bills do, it does not guess. The check also needs a current reference list, and NPPA has not published a consolidated list since 2020.
+**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. Since the April 2026 list was loaded this what-if is no longer needed: it gives the same result as the product (15 of 18). The limit that remains is the pack size: when a medicine is sold in several pack sizes and the bill prints none, BillGuard does not guess. Before 9 December it picked the pack size that best fitted the billed price, which flattered this figure.
 
 ## Web app
 
@@ -212,7 +213,7 @@ Load reference data first (raw files are not committed; see Data sources), then:
 
 ```powershell
 python -m data.ingest medicines --file data/raw/<medicine-dataset-file> --version <label>
-python -m data.ingest ceiling --file data/raw/nppa_ceiling_list.pdf --version nppa-dpco-2020-09
+python -m data.ingest ceiling --file data/reference/nppa_ceiling_2026-04.csv --version nppa-wpi-2026-04
 python -m pipeline.cli check samples/overcharged_bill.json --db data/raw/dev.sqlite
 python -m pipeline.cli check-image ../eval/sample_bills/bill_002.png --db data/raw/dev.sqlite
 ```
@@ -256,7 +257,7 @@ Errors returned to clients never include stack traces.
 
 | Source | Used for | Notes |
 |---|---|---|
-| NPPA ceiling prices (DPCO 2013) | `ceiling_price` | Official PDF from nppa.gov.in. The list loaded now is dated 30 Sep 2020, so BillGuard marks these flags as "review" (reference older than 400 days) instead of claiming an amount. |
+| NPPA ceiling prices (DPCO 2013) | `ceiling_price` | Official PDF from nppa.gov.in. The list loaded is the April 2026 revision (order S.O. 1575(E)); 12 medicines changed by later orders are held back, and a reference older than 400 days is shown as "review" instead of an amount. |
 | Jan Aushadhi (PMBJP) product list | `generic_saving` | Official product list from janaushadhi.gov.in (2,100 priced products loaded). Matched by composition, strength, form and unit type; shown as information, never as an accusation. |
 | [Indian Medicine Dataset](https://github.com/junioralive/Indian-Medicine-Dataset) | brand → composition, strength, pack size, MRP | About 254,000 brands, MIT licence. |
 

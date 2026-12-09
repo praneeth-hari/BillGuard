@@ -32,7 +32,7 @@ RUN pip install --no-cache-dir . && \
     python -m data.download_medicines --output /tmp/medicines.csv && \
     python -m data.ingest medicines --file /tmp/medicines.csv --version imd-2026-12 --database-url sqlite:////app/reference.sqlite && \
     rm -f /tmp/medicines.csv && \
-    python -m data.ingest ceiling --file data/reference/nppa_ceiling_2020-09.csv --version nppa-dpco-2020-09 --database-url sqlite:////app/reference.sqlite && \
+    python -m data.ingest ceiling --file data/reference/nppa_ceiling_2026-04.csv --version nppa-wpi-2026-04 --database-url sqlite:////app/reference.sqlite && \
     python -m data.ingest generics --file data/reference/janaushadhi_2026-12.csv --version pmbjp-2026-12-01 --database-url sqlite:////app/reference.sqlite && \
     chmod 444 /app/reference.sqlite
 

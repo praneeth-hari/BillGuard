@@ -6,34 +6,34 @@
   "difficulty": "poor_scan",
   "scenario": "above_mrp",
   "gst_rate": "0.05",
-  "subtotal": "615.80",
-  "tax_total": "30.79",
+  "subtotal": "375.77",
+  "tax_total": "18.79",
   "discount_total": "0.00",
-  "bill_total": "646.59",
+  "bill_total": "394.56",
   "items": [
     {
-      "name": "Ambrodil-LX Syrup",
-      "qty": 2,
-      "unit_price": "105.85",
-      "amount": "211.70",
+      "name": "Asthalin Syrup",
+      "qty": 1,
+      "unit_price": "34.04",
+      "amount": "34.04",
       "batch": "B42421",
       "expiry": "12/2027",
       "date": "2026-11-15"
     },
     {
-      "name": "Alprax 0.25 Tablet",
+      "name": "Amlokind-AT Tablet",
       "qty": 1,
-      "unit_price": "26.10",
-      "amount": "26.10",
+      "unit_price": "40.23",
+      "amount": "40.23",
       "batch": "B42422",
       "expiry": "12/2027",
       "date": "2026-11-15"
     },
     {
-      "name": "Axcer 90mg Tablet",
-      "qty": 1,
-      "unit_price": "378.00",
-      "amount": "378.00",
+      "name": "Abiways Tablet",
+      "qty": 2,
+      "unit_price": "150.75",
+      "amount": "301.50",
       "batch": "B42423",
       "expiry": "12/2027",
       "date": "2026-11-15"
@@ -43,7 +43,7 @@
     {
       "check": "above_mrp",
       "line_no": 1,
-      "expected_overcharge": "30.00"
+      "expected_overcharge": "15.00"
     }
   ]
 }

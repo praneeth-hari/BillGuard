@@ -6,16 +6,16 @@
   "difficulty": "clean",
   "scenario": "above_mrp",
   "gst_rate": "0.05",
-  "subtotal": "394.82",
-  "tax_total": "19.74",
+  "subtotal": "1062.66",
+  "tax_total": "53.13",
   "discount_total": "0.00",
-  "bill_total": "414.56",
+  "bill_total": "1115.79",
   "items": [
     {
-      "name": "Avomine Tablet",
+      "name": "Arkamin Tablet",
       "qty": 2,
-      "unit_price": "70.98",
-      "amount": "141.96",
+      "unit_price": "87.65",
+      "amount": "175.30",
       "batch": "B42041",
       "expiry": "12/2027",
       "date": "2026-11-05"
@@ -30,10 +30,10 @@
       "date": "2026-11-05"
     },
     {
-      "name": "Aeromont-B Tablet",
+      "name": "Adalene Nanogel Gel",
       "qty": 3,
-      "unit_price": "81.00",
-      "amount": "243.00",
+      "unit_price": "292.50",
+      "amount": "877.50",
       "batch": "B42043",
       "expiry": "12/2027",
       "date": "2026-11-05"

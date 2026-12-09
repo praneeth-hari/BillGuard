@@ -151,7 +151,7 @@ export const en: Messages = {
   accuracyCheckCol: "Check",
   accuracyLimitsHeading: "What to know",
   accuracyLimit1: "Recall is below 50%. BillGuard would rather say \"couldn't verify\" than guess.",
-  accuracyLimit2: "The government ceiling-price list we hold is from 2020, so that check shows \"review\" instead of an amount.",
+  accuracyLimit2: "The government ceiling-price list we hold is from April 2026. For medicines sold in several pack sizes, we check the ceiling only when the bill prints the pack size.",
   accuracyLimit3: "Poor scans are hard to read. Retake the photo in good light.",
   accuracyLimit4:
     "When a bill does not print the MRP, the MRP from our medicine database is shown for review only, because it may be out of date.",

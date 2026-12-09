@@ -268,3 +268,14 @@ def test_arithmetic_returns_couldnt_verify_when_unit_price_appears_ocr_truncated
     assert len(flags) == 1
     assert flags[0].severity == "couldnt_verify"
     assert flags[0].amount is None
+
+
+def test_rate_missing_one_digit_is_not_accused() -> None:
+    """Rate read as 40.94 where amount / qty is 140.94 is a scan slip, not an overcharge."""
+    slip = _make_item(qty=Decimal(2), unit_price=Decimal("40.94"), amount=Decimal("281.88"))
+    flags = check_arithmetic(BillContext(bill_total=None, gst_rate=Decimal("0.05"), items=[slip]))
+    assert [(f.severity, f.amount) for f in flags] == [("couldnt_verify", None)]
+
+    real = _make_item(qty=Decimal(2), unit_price=Decimal("140.94"), amount=Decimal("301.88"))
+    flags = check_arithmetic(BillContext(bill_total=None, gst_rate=Decimal("0.05"), items=[real]))
+    assert [(f.severity, f.amount) for f in flags] == [("overcharge", Decimal("20.00"))]

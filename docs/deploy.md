@@ -23,7 +23,7 @@ BillGuard includes a [`render.yaml`](../render.yaml) Blueprint for a free public
 4. **Deploy:**
    - Click **Apply** (or **Manual Deploy → Deploy latest commit** on `billguard-web` after updating `VITE_API_URL`, since Vite bakes `VITE_API_URL` at build time).
 5. **Verify:**
-   - Open `https://<your-api-url>/health` — it should return `{"status": "ok", "task_runner": "inline", "reference_data": {"drugs": ["imd-2026-12"], "ceiling_prices": ["nppa-dpco-2020-09"], "generics": ["pmbjp-2026-12-01"]}}`.
+   - Open `https://<your-api-url>/health` — it should return `{"status": "ok", "task_runner": "inline", "reference_data": {"drugs": ["imd-2026-12"], "ceiling_prices": ["nppa-wpi-2026-04"], "generics": ["pmbjp-2026-12-01"]}}`.
    - Open `https://<your-web-url>/` and click **Try a sample bill**.
 
 ---

@@ -6,17 +6,26 @@
   "difficulty": "clean",
   "scenario": "arithmetic_total",
   "gst_rate": "0.05",
-  "subtotal": "240.00",
-  "tax_total": "12.00",
+  "subtotal": "594.27",
+  "tax_total": "29.71",
   "discount_total": "0.00",
-  "bill_total": "277.00",
+  "bill_total": "648.98",
   "items": [
     {
-      "name": "Acivir Cream",
+      "name": "Amaryl M Forte 2mg Tablet PR",
       "qty": 1,
-      "unit_price": "131.77",
-      "amount": "131.77",
+      "unit_price": "248.67",
+      "amount": "248.67",
       "batch": "B42101",
+      "expiry": "12/2027",
+      "date": "2026-11-11"
+    },
+    {
+      "name": "Atorfit CV 10 Capsule",
+      "qty": 1,
+      "unit_price": "267.30",
+      "amount": "267.30",
+      "batch": "B42102",
       "expiry": "12/2027",
       "date": "2026-11-11"
     },
@@ -25,15 +34,6 @@
       "qty": 1,
       "unit_price": "78.30",
       "amount": "78.30",
-      "batch": "B42102",
-      "expiry": "12/2027",
-      "date": "2026-11-11"
-    },
-    {
-      "name": "Alrgee 120mg Tablet",
-      "qty": 1,
-      "unit_price": "29.93",
-      "amount": "29.93",
       "batch": "B42103",
       "expiry": "12/2027",
       "date": "2026-11-11"

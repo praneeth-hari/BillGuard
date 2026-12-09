@@ -4,8 +4,8 @@ param(
     [string]$EnvFile = ".env.example",
     [string]$MedicinesFile = "/data/raw/updated_indian_medicine_data.csv",
     [string]$MedicinesVersion = "imd-2026-12",
-    [string]$CeilingFile = "/data/raw/nppa_ceiling_list.pdf",
-    [string]$CeilingVersion = "nppa-dpco-2020-09",
+    [string]$CeilingFile = "data/reference/nppa_ceiling_2026-04.csv",
+    [string]$CeilingVersion = "nppa-wpi-2026-04",
     [string]$GenericsFile = "data/reference/janaushadhi_2026-12.csv",
     [string]$GenericsVersion = "pmbjp-2026-12-01"
 )

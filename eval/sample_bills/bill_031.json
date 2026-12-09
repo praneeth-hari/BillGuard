@@ -6,16 +6,16 @@
   "difficulty": "clean",
   "scenario": "duplicate",
   "gst_rate": "0.05",
-  "subtotal": "669.60",
-  "tax_total": "33.48",
+  "subtotal": "795.75",
+  "tax_total": "39.79",
   "discount_total": "0.00",
-  "bill_total": "703.08",
+  "bill_total": "835.54",
   "items": [
     {
-      "name": "Actapro Tablet",
+      "name": "Ambrolite Syrup",
       "qty": 1,
-      "unit_price": "108.00",
-      "amount": "108.00",
+      "unit_price": "73.80",
+      "amount": "73.80",
       "batch": "B42311",
       "expiry": "12/2027",
       "date": "2026-11-04"
@@ -30,19 +30,19 @@
       "date": "2026-11-04"
     },
     {
-      "name": "Aciloc 300 Tablet",
+      "name": "Alkasol Oral Solution Sugar Free",
       "qty": 3,
-      "unit_price": "45.00",
-      "amount": "135.00",
+      "unit_price": "109.85",
+      "amount": "329.55",
       "batch": "B42313",
       "expiry": "12/2027",
       "date": "2026-11-04"
     },
     {
-      "name": "Actapro Tablet",
+      "name": "Ambrolite Syrup",
       "qty": 1,
-      "unit_price": "108.00",
-      "amount": "108.00",
+      "unit_price": "73.80",
+      "amount": "73.80",
       "batch": "B42311",
       "expiry": "12/2027",
       "date": "2026-11-04"

@@ -6,34 +6,34 @@
   "difficulty": "poor_scan",
   "scenario": "ceiling_price",
   "gst_rate": "0.05",
-  "subtotal": "805.47",
-  "tax_total": "40.27",
+  "subtotal": "399.87",
+  "tax_total": "19.99",
   "discount_total": "0.00",
-  "bill_total": "845.74",
+  "bill_total": "419.86",
   "items": [
     {
-      "name": "Amlong 10 Tablet",
+      "name": "Azee 500 Tablet 3's",
       "qty": 1,
-      "unit_price": "82.54",
-      "amount": "82.54",
+      "unit_price": "78.93",
+      "amount": "78.93",
       "batch": "C42541",
       "expiry": "12/2027",
       "date": "2026-11-27"
     },
     {
-      "name": "Aerocort Inhaler",
+      "name": "Akurit 4 Tablet",
       "qty": 1,
-      "unit_price": "246.39",
-      "amount": "246.39",
+      "unit_price": "74.34",
+      "amount": "74.34",
       "batch": "B42542",
       "expiry": "12/2027",
       "date": "2026-11-27"
     },
     {
-      "name": "Acitrom 1 Tablet",
+      "name": "Aldosmin 500mg Tablet",
       "qty": 2,
-      "unit_price": "238.27",
-      "amount": "476.54",
+      "unit_price": "123.30",
+      "amount": "246.60",
       "batch": "B42543",
       "expiry": "12/2027",
       "date": "2026-11-27"
@@ -43,7 +43,7 @@
     {
       "check": "ceiling_price",
       "line_no": 1,
-      "expected_overcharge": "3.00"
+      "expected_overcharge": "2.89"
     }
   ]
 }

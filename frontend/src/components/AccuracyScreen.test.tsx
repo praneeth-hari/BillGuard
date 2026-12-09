@@ -11,7 +11,7 @@ describe("AccuracyScreen", () => {
     expect(screen.getByText(String(accuracy.bills_evaluated))).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: /poor scan/i })).toBeInTheDocument();
     expect(screen.getByText(/Recall is below 50%/i)).toBeInTheDocument();
-    expect(screen.getByText(/ceiling-price list we hold is from 2020/i)).toBeInTheDocument();
+    expect(screen.getByText(/ceiling-price list we hold is from April 2026/i)).toBeInTheDocument();
   });
 
   it("calls onBack", () => {

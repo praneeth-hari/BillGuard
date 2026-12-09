@@ -6,34 +6,34 @@
   "difficulty": "phone_photo",
   "scenario": "ceiling_price",
   "gst_rate": "0.05",
-  "subtotal": "548.29",
-  "tax_total": "27.41",
+  "subtotal": "640.50",
+  "tax_total": "32.03",
   "discount_total": "0.00",
-  "bill_total": "575.70",
+  "bill_total": "672.53",
   "items": [
     {
-      "name": "Acivir 400 DT Tablet",
+      "name": "Aldactone 50 Tablet 15's",
       "qty": 1,
-      "unit_price": "67.42",
-      "amount": "67.42",
+      "unit_price": "72.56",
+      "amount": "72.56",
       "batch": "C42531",
       "expiry": "12/2027",
       "date": "2026-11-26"
     },
     {
-      "name": "Amaryl M Forte 2mg Tablet PR",
+      "name": "Ambrolite Levo Syrup",
       "qty": 1,
-      "unit_price": "248.67",
-      "amount": "248.67",
+      "unit_price": "96.30",
+      "amount": "96.30",
       "batch": "B42532",
       "expiry": "12/2027",
       "date": "2026-11-26"
     },
     {
-      "name": "Alex-L Cough Syrup Mango",
+      "name": "Alerfix Total Tablet SR",
       "qty": 2,
-      "unit_price": "116.10",
-      "amount": "232.20",
+      "unit_price": "235.82",
+      "amount": "471.64",
       "batch": "B42533",
       "expiry": "12/2027",
       "date": "2026-11-26"
@@ -43,7 +43,7 @@
     {
       "check": "ceiling_price",
       "line_no": 1,
-      "expected_overcharge": "3.00"
+      "expected_overcharge": "2.00"
     }
   ]
 }

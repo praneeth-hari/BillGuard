@@ -24,23 +24,25 @@ def _create_mini_db(db_path: Path) -> None:
             strength TEXT,
             form TEXT,
             mrp NUMERIC,
-            units_per_pack INTEGER
+            units_per_pack INTEGER,
+            unit_type TEXT
         );
         CREATE TABLE ceiling_prices (
             id INTEGER PRIMARY KEY,
             formulation TEXT,
             strength TEXT,
             form TEXT,
+            unit TEXT,
             ceiling_price NUMERIC
         );
-        INSERT INTO drugs (brand_name, composition, strength, form, mrp, units_per_pack)
+        INSERT INTO drugs (brand_name, composition, strength, form, mrp, units_per_pack, unit_type)
         VALUES
-            ('Drug A Tablet', 'comp a 500 mg', '500 mg', 'tablet', 50.00, 10),
-            ('Drug B Capsule', 'comp b 250 mg', '250 mg', 'capsule', 80.00, 10),
-            ('Drug C Syrup', 'comp c 100 mg/5 ml', '100 mg/5 ml', 'syrup', 120.00, 100),
-            ('Drug D Tablet', 'paracetamol 650 mg', '650 mg', 'tablet', 34.27, 15);
-        INSERT INTO ceiling_prices (formulation, strength, form, ceiling_price)
-        VALUES ('paracetamol 650 mg', '650 mg', 'tablet', 1.83);
+            ('Drug A Tablet', 'comp a 500 mg', '500 mg', 'tablet', 50.00, 10, 'tablet'),
+            ('Drug B Capsule', 'comp b 250 mg', '250 mg', 'capsule', 80.00, 10, 'capsule'),
+            ('Drug C Syrup', 'comp c 100 mg/5 ml', '100 mg/5 ml', 'syrup', 120.00, 100, 'ml'),
+            ('Drug D Tablet', 'paracetamol 650 mg', '650 mg', 'tablet', 34.27, 15, 'tablet');
+        INSERT INTO ceiling_prices (formulation, strength, form, unit, ceiling_price)
+        VALUES ('paracetamol 650 mg', '650 mg', 'tablet', '1 Tablet', 1.83);
         """
     )
     con.commit()

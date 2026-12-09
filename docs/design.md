@@ -83,7 +83,7 @@ Rules for every check:
 
 | Source | Use | Status (checked 1 Dec 2026) |
 |---|---|---|
-| NPPA ceiling prices (scheduled formulations, DPCO 2013) | `ceiling_price` | Published as PDF orders on nppa.gov.in. Each price stores its order number and effective date. **As built:** the loaded list is dated 30 Sep 2020, so ceiling breaches are shown as `review` (reference older than 400 days) and the results page says so. Loading the current list is planned work. |
+| NPPA ceiling prices (scheduled formulations, DPCO 2013) | `ceiling_price` | Published as PDF orders on nppa.gov.in. Each price stores its order number and effective date. **As built (branch `next`):** the loaded list is the April 2026 revision (S.O. 1575(E)), hand-checked on a 40-row sample; 12 medicines changed by later orders are held back. References older than 400 days are shown as `review`. |
 | Jan Aushadhi (PMBJP) product list (~2,110 generics as of 31 Dec 2025) | `generic_saving` | Official list available as PDF (drug code, generic name, unit size). MRP column to be confirmed on janaushadhi.gov.in. |
 | Indian medicine dataset (junioralive/Indian-Medicine-Dataset, ~254k brands, MIT licence) | brand → composition, strength, pack size, MRP | Available as CSV/JSON, MIT licence. |
 

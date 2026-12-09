@@ -10,6 +10,8 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
+from pipeline.matching.matcher import _RELEASE_RE
+
 _TWO_PLACES = Decimal("0.01")
 _SHOPS = [
     ("SAMPLE - Sunrise Demo Pharmacy", "12 MG Road, Secunderabad, Telangana 500003"),
@@ -36,6 +38,9 @@ class SeedDrug:
     units_per_pack: int | None
     ceiling_per_pack: Decimal | None
     generic_per_pack: Decimal | None = None
+    # The drug has some NPPA ceiling price, even if it cannot be used for a planted error
+    # (a unit that differs from the pack unit, or a modified-release brand).
+    has_ceiling: bool = False
 
 
 def _round2(val: Decimal) -> Decimal:
@@ -67,9 +72,14 @@ def load_seed_drugs(db_path: Path) -> list[SeedDrug]:
     rows = cur.execute(
         f"""
         SELECT d.brand_name, d.composition, d.mrp, d.units_per_pack, c.ceiling_price,
-               {gen_select} AS gen_unit_mrp
+               {gen_select} AS gen_unit_mrp, d.unit_type, c.unit
         FROM drugs d
-        LEFT JOIN ceiling_prices c
+        LEFT JOIN (
+            -- One row per formulation: the highest price, as the product's lookup uses.
+            SELECT formulation, strength, form, unit, MAX(ceiling_price) AS ceiling_price
+            FROM ceiling_prices
+            GROUP BY formulation, strength, form
+        ) c
           ON d.composition = c.formulation
          AND d.strength = c.strength
          AND d.form = c.form
@@ -84,13 +94,18 @@ def load_seed_drugs(db_path: Path) -> list[SeedDrug]:
     con.close()
 
     drugs: list[SeedDrug] = []
-    for name, comp, mrp, upp, ceil, gen_unit_mrp in rows:
+    for name, comp, mrp, upp, ceil, gen_unit_mrp, unit_type, ceil_unit in rows:
         mrp_dec = _round2(Decimal(str(mrp)))
-        ceil_pack = (
-            _round2(Decimal(str(ceil)) * Decimal(int(upp)))
-            if ceil is not None and upp
-            else None
+        # A planted ceiling error needs a per-unit ceiling in the same unit as the pack, and a
+        # brand the product would compare with it (not modified release).
+        usable = (
+            ceil is not None
+            and upp
+            and unit_type in ("tablet", "capsule")
+            and (ceil_unit or "").strip().lower() == f"1 {unit_type}"
+            and not _RELEASE_RE.search(name)
         )
+        ceil_pack = _round2(Decimal(str(ceil)) * Decimal(int(upp))) if usable else None
         gen_pack = (
             _round2(Decimal(str(gen_unit_mrp)) * Decimal(int(upp)))
             if gen_unit_mrp is not None and upp
@@ -104,6 +119,7 @@ def load_seed_drugs(db_path: Path) -> list[SeedDrug]:
                 units_per_pack=int(upp) if upp else None,
                 ceiling_per_pack=ceil_pack,
                 generic_per_pack=gen_pack,
+                has_ceiling=ceil is not None,
             )
         )
     return drugs
@@ -227,7 +243,7 @@ def generate_bills(
     out_dir.mkdir(parents=True, exist_ok=True)
     gst_dec = Decimal(gst_rate)
     all_drugs = load_seed_drugs(db_path)
-    no_ceil_drugs = [d for d in all_drugs if d.ceiling_per_pack is None]
+    no_ceil_drugs = [d for d in all_drugs if not d.has_ceiling]
     gen_drugs = [
         d
         for d in all_drugs
@@ -236,7 +252,9 @@ def generate_bills(
     ceil_drugs = [
         d
         for d in all_drugs
-        if d.ceiling_per_pack is not None and (d.ceiling_per_pack * (Decimal(1) + gst_dec)) < d.mrp
+        if d.ceiling_per_pack is not None
+        and (d.units_per_pack or 0) > 1
+        and (d.ceiling_per_pack * (Decimal(1) + gst_dec)) < d.mrp
     ]
 
     scenarios = ["clean", "above_mrp", "arithmetic_line", "arithmetic_total", "duplicate"]
@@ -360,8 +378,11 @@ def generate_bills(
             if billed_rate <= allowed:
                 billed_rate = _round2(allowed + Decimal("2.00"))
             qty = 1
+            # Many medicines are sold in several pack sizes, so the bill prints the size the
+            # way pharmacies do ("10's") and the checker never has to guess it.
+            pack_note = f"{cdrug.units_per_pack}'s"
             items[0] = {
-                "name": cdrug.name,
+                "name": f"{cdrug.name[: 31 - len(pack_note)].rstrip()} {pack_note}",
                 "qty": qty,
                 "unit_price": str(billed_rate),
                 "amount": str(billed_rate),

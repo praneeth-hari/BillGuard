@@ -13,6 +13,18 @@ from pipeline.rules.constants import ARITHMETIC_TOLERANCE, OCR_CONFIDENCE_THRESH
 from pipeline.rules.models import BillContext, Flag
 
 
+def _extra_digit(read: Decimal, true_if_digit_dropped: Decimal) -> bool:
+    """True when `read` is `true_if_digit_dropped` with one extra digit (140.94 and 40.94).
+
+    A scan dropping a digit from a rate is far more likely than a pharmacy printing a rate with
+    an extra one, so such a line is not accused.
+    """
+    longer, shorter = f"{read:.2f}", f"{true_if_digit_dropped:.2f}"
+    return len(longer) == len(shorter) + 1 and any(
+        longer[:i] + longer[i + 1 :] == shorter for i in range(len(longer))
+    )
+
+
 def check_arithmetic(context: BillContext) -> list[Flag]:
     """Flag line items and bill totals where billed amount exceeds expected by > 1 rupee."""
     flags: list[Flag] = []
@@ -36,10 +48,12 @@ def check_arithmetic(context: BillContext) -> list[Flag]:
         if diff > ARITHMETIC_TOLERANCE:
             # Guard against OCR-truncated unit_price (e.g. 171.20 -> 1.20) when leading digits drop.
             implied_rate = (item.amount / item.qty).quantize(Decimal("0.01")) if item.qty > 0 else Decimal(0)
-            ocr_digit_drop = (
-                item.unit_price > 0
-                and implied_rate > item.unit_price * Decimal(10)
-                and str(implied_rate).endswith(str(item.unit_price.quantize(Decimal("0.01"))))
+            ocr_digit_drop = item.unit_price > 0 and (
+                (
+                    implied_rate > item.unit_price * Decimal(10)
+                    and str(implied_rate).endswith(str(item.unit_price.quantize(Decimal("0.01"))))
+                )
+                or _extra_digit(implied_rate, item.unit_price)
             )
             if ocr_digit_drop or (
                 item.mrp is not None
@@ -61,13 +75,16 @@ def check_arithmetic(context: BillContext) -> list[Flag]:
                                 "qty": str(item.qty),
                                 "unit_price": str(item.unit_price),
                                 "amount": str(item.amount),
-                                "mrp": str(item.mrp),
+                                "amount_per_qty": str(implied_rate),
                             },
-                            formula="unit_price < 0.25 * mrp and amount / qty ~= mrp",
+                            formula=(
+                                "amount / qty is the unit price with an extra leading digit, "
+                                "or unit_price < 0.25 * mrp and amount / qty ~= mrp"
+                            ),
                         ),
                         message=(
-                            f"Line {item.line_no}: unit price {item.unit_price} appears truncated "
-                            "relative to MRP and line amount; could not verify."
+                            f"Line {item.line_no}: unit price {item.unit_price} looks like a "
+                            f"misread of {implied_rate} (amount / qty); could not verify."
                         ),
                     )
                 )

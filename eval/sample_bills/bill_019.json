@@ -6,16 +6,16 @@
   "difficulty": "clean",
   "scenario": "clean",
   "gst_rate": "0.05",
-  "subtotal": "755.38",
-  "tax_total": "37.77",
+  "subtotal": "1205.52",
+  "tax_total": "60.28",
   "discount_total": "0.00",
-  "bill_total": "793.15",
+  "bill_total": "1265.80",
   "items": [
     {
-      "name": "Amrox-LS Syrup",
+      "name": "Apdrops LP Eye Drop BAK Free",
       "qty": 2,
-      "unit_price": "67.50",
-      "amount": "135.00",
+      "unit_price": "188.10",
+      "amount": "376.20",
       "batch": "B42191",
       "expiry": "12/2027",
       "date": "2026-11-20"
@@ -30,10 +30,10 @@
       "date": "2026-11-20"
     },
     {
-      "name": "Asthalin Syrup",
+      "name": "Allegra 180mg Tablet",
       "qty": 1,
-      "unit_price": "17.14",
-      "amount": "17.14",
+      "unit_price": "226.08",
+      "amount": "226.08",
       "batch": "B42193",
       "expiry": "12/2027",
       "date": "2026-11-20"

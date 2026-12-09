@@ -6,16 +6,16 @@
   "difficulty": "clean",
   "scenario": "duplicate",
   "gst_rate": "0.05",
-  "subtotal": "1410.15",
-  "tax_total": "70.51",
+  "subtotal": "494.92",
+  "tax_total": "24.75",
   "discount_total": "0.00",
-  "bill_total": "1480.66",
+  "bill_total": "519.67",
   "items": [
     {
-      "name": "Atorfit CV 10 Capsule",
+      "name": "Alkof Syrup",
       "qty": 2,
-      "unit_price": "267.30",
-      "amount": "534.60",
+      "unit_price": "76.50",
+      "amount": "153.00",
       "batch": "B42491",
       "expiry": "12/2027",
       "date": "2026-11-22"
@@ -30,19 +30,19 @@
       "date": "2026-11-22"
     },
     {
-      "name": "Amoxyclav 375 Tablet",
+      "name": "AF-K Lotion",
       "qty": 1,
-      "unit_price": "321.23",
-      "amount": "321.23",
+      "unit_price": "169.20",
+      "amount": "169.20",
       "batch": "B42493",
       "expiry": "12/2027",
       "date": "2026-11-22"
     },
     {
-      "name": "Atorfit CV 10 Capsule",
+      "name": "Alkof Syrup",
       "qty": 2,
-      "unit_price": "267.30",
-      "amount": "534.60",
+      "unit_price": "76.50",
+      "amount": "153.00",
       "batch": "B42491",
       "expiry": "12/2027",
       "date": "2026-11-22"

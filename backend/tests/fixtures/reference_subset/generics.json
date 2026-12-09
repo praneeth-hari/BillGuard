@@ -24,27 +24,39 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
-    "drug_code": "110",
-    "generic_name": "adapalene w/w 0.1%",
-    "strength": "0.1%",
-    "form": "gel",
-    "unit_size": "15 gm tubes",
-    "units_per_pack": 15,
-    "unit_type": "gm",
-    "mrp": "27.19",
-    "mrp_per_unit": "1.8127",
-    "source_version": "pmbjp-2026-12-01"
-  },
-  {
-    "drug_code": "137",
-    "generic_name": "glimepiride 1 mg",
-    "strength": "1 mg",
+    "drug_code": "1125",
+    "generic_name": "aripiprazole 5 mg",
+    "strength": "5 mg",
     "form": "tablet",
     "unit_size": "10's",
     "units_per_pack": 10,
     "unit_type": "tablet",
-    "mrp": "4.54",
-    "mrp_per_unit": "0.454",
+    "mrp": "13.13",
+    "mrp_per_unit": "1.313",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
+    "drug_code": "1301",
+    "generic_name": "aceclofenac 100 mg + drotaverine 80 mg",
+    "strength": "100 mg + 80 mg",
+    "form": "tablet",
+    "unit_size": "10's",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "34.03",
+    "mrp_per_unit": "3.403",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
+    "drug_code": "138",
+    "generic_name": "glimepiride 2 mg",
+    "strength": "2 mg",
+    "form": "tablet",
+    "unit_size": "10's",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "5.68",
+    "mrp_per_unit": "0.568",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -84,27 +96,27 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
-    "drug_code": "1504",
-    "generic_name": "amorolfine w/w 0.25%",
-    "strength": "0.25%",
-    "form": "cream",
-    "unit_size": "30 g",
-    "units_per_pack": 30,
-    "unit_type": "gm",
-    "mrp": "51.56",
-    "mrp_per_unit": "1.7187",
+    "drug_code": "1508",
+    "generic_name": "ampicillin 250 mg + cloxacillin 250 mg",
+    "strength": "250 mg + 250 mg",
+    "form": "capsule",
+    "unit_size": "10's",
+    "units_per_pack": 10,
+    "unit_type": "capsule",
+    "mrp": "28.13",
+    "mrp_per_unit": "2.813",
     "source_version": "pmbjp-2026-12-01"
   },
   {
-    "drug_code": "1514",
-    "generic_name": "apremilast 30 mg",
-    "strength": "30 mg",
-    "form": "tablet",
+    "drug_code": "1516",
+    "generic_name": "atorvastatin 20 mg + clopidogrel 75 mg",
+    "strength": "20 mg + 75 mg",
+    "form": "capsule",
     "unit_size": "10's",
     "units_per_pack": 10,
-    "unit_type": "tablet",
-    "mrp": "129.38",
-    "mrp_per_unit": "12.938",
+    "unit_type": "capsule",
+    "mrp": "39.7",
+    "mrp_per_unit": "3.97",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -117,18 +129,6 @@
     "unit_type": "tablet",
     "mrp": "11.25",
     "mrp_per_unit": "0.75",
-    "source_version": "pmbjp-2026-12-01"
-  },
-  {
-    "drug_code": "178",
-    "generic_name": "albendazole 400 mg + ivermectin 6 mg",
-    "strength": "400 mg + 6 mg",
-    "form": "tablet",
-    "unit_size": "1's",
-    "units_per_pack": 1,
-    "unit_type": "tablet",
-    "mrp": "6.81",
-    "mrp_per_unit": "6.81",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -156,15 +156,15 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
-    "drug_code": "1854",
-    "generic_name": "alfuzosin 10 mg",
-    "strength": "10 mg",
-    "form": "tablet (prolonged-release)",
-    "unit_size": "10's",
-    "units_per_pack": 10,
-    "unit_type": "tablet",
-    "mrp": "42.19",
-    "mrp_per_unit": "4.219",
+    "drug_code": "1856",
+    "generic_name": "disodium hydrogen citrate 1.53 g/5 ml",
+    "strength": "1.53 g/5 ml",
+    "form": "syrup",
+    "unit_size": "100ml Bottle",
+    "units_per_pack": 100,
+    "unit_type": "ml",
+    "mrp": "30.94",
+    "mrp_per_unit": "0.3094",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -192,6 +192,18 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
+    "drug_code": "2092",
+    "generic_name": "cilnidipine 10 mg + metoprolol succinate 25 mg",
+    "strength": "10 mg + 25 mg",
+    "form": "tablet (extended-release)",
+    "unit_size": "10's",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "18.75",
+    "mrp_per_unit": "1.875",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
     "drug_code": "2093",
     "generic_name": "cilnidipine 10 mg + metoprolol succinate 50 mg",
     "strength": "10 mg + 50 mg",
@@ -216,15 +228,15 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
-    "drug_code": "214",
-    "generic_name": "domperidone 30 mg + rabeprazole 20 mg",
-    "strength": "30 mg + 20 mg",
-    "form": "capsule (sustained-release, enteric-coated)",
+    "drug_code": "217",
+    "generic_name": "ranitidine 150 mg",
+    "strength": "150 mg",
+    "form": "tablet",
     "unit_size": "10's",
     "units_per_pack": 10,
-    "unit_type": "capsule",
-    "mrp": "18.57",
-    "mrp_per_unit": "1.857",
+    "unit_type": "tablet",
+    "mrp": "6.19",
+    "mrp_per_unit": "0.619",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -240,18 +252,6 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
-    "drug_code": "2310",
-    "generic_name": "donepezil 5 mg + memantine 5 mg",
-    "strength": "5 mg + 5 mg",
-    "form": "tablet",
-    "unit_size": "10's",
-    "units_per_pack": 10,
-    "unit_type": "tablet",
-    "mrp": "18.75",
-    "mrp_per_unit": "1.875",
-    "source_version": "pmbjp-2026-12-01"
-  },
-  {
     "drug_code": "2364",
     "generic_name": "metformin 500 mg + sitagliptin 50 mg",
     "strength": "500 mg + 50 mg",
@@ -261,6 +261,18 @@
     "unit_type": "tablet",
     "mrp": "51.56",
     "mrp_per_unit": "5.156",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
+    "drug_code": "239",
+    "generic_name": "cetirizine 5 mg/5 ml",
+    "strength": "5 mg/5 ml",
+    "form": "syrup",
+    "unit_size": "60 ml",
+    "units_per_pack": 60,
+    "unit_type": "ml",
+    "mrp": "13.41",
+    "mrp_per_unit": "0.2235",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -276,6 +288,18 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
+    "drug_code": "259",
+    "generic_name": "salbutamol 2 mg/5 ml",
+    "strength": "2 mg/5 ml",
+    "form": "syrup",
+    "unit_size": "100 ml",
+    "units_per_pack": 100,
+    "unit_type": "ml",
+    "mrp": "10.31",
+    "mrp_per_unit": "0.1031",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
     "drug_code": "263",
     "generic_name": "amlodipine 5 mg + atenolol 50 mg",
     "strength": "5 mg + 50 mg",
@@ -285,6 +309,18 @@
     "unit_type": "tablet",
     "mrp": "7.22",
     "mrp_per_unit": "0.722",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
+    "drug_code": "2630",
+    "generic_name": "sildenafil 20 mg",
+    "strength": "20 mg",
+    "form": "tablet",
+    "unit_size": "10's",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "6.56",
+    "mrp_per_unit": "0.656",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -300,6 +336,18 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
+    "drug_code": "265",
+    "generic_name": "atenolol 50 mg",
+    "strength": "50 mg",
+    "form": "tablet",
+    "unit_size": "14's",
+    "units_per_pack": 14,
+    "unit_type": "tablet",
+    "mrp": "6.81",
+    "mrp_per_unit": "0.4864",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
     "drug_code": "266",
     "generic_name": "atorvastatin 10 mg",
     "strength": "10 mg",
@@ -312,18 +360,6 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
-    "drug_code": "267",
-    "generic_name": "atorvastatin 20 mg",
-    "strength": "20 mg",
-    "form": "tablet",
-    "unit_size": "10's",
-    "units_per_pack": 10,
-    "unit_type": "tablet",
-    "mrp": "12.47",
-    "mrp_per_unit": "1.247",
-    "source_version": "pmbjp-2026-12-01"
-  },
-  {
     "drug_code": "268",
     "generic_name": "clonidine 100 mcg",
     "strength": "100 mcg",
@@ -333,6 +369,18 @@
     "unit_type": "tablet",
     "mrp": "10.5",
     "mrp_per_unit": "1.05",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
+    "drug_code": "2748",
+    "generic_name": "spironolactone 50 mg",
+    "strength": "50 mg",
+    "form": "tablet",
+    "unit_size": "15's",
+    "units_per_pack": 15,
+    "unit_type": "tablet",
+    "mrp": "34.22",
+    "mrp_per_unit": "2.2813",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -360,15 +408,15 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
-    "drug_code": "412",
-    "generic_name": "azathioprine 50 mg",
-    "strength": "50 mg",
+    "drug_code": "328",
+    "generic_name": "prochlorperazine 5 mg",
+    "strength": "5 mg",
     "form": "tablet",
     "unit_size": "10's",
     "units_per_pack": 10,
     "unit_type": "tablet",
-    "mrp": "45",
-    "mrp_per_unit": "4.5",
+    "mrp": "6.19",
+    "mrp_per_unit": "0.619",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -396,27 +444,15 @@
     "source_version": "pmbjp-2026-12-01"
   },
   {
-    "drug_code": "426",
-    "generic_name": "acenocoumarol 2 mg",
-    "strength": "2 mg",
-    "form": "tablet",
-    "unit_size": "30's",
-    "units_per_pack": 30,
-    "unit_type": "tablet",
-    "mrp": "33.75",
-    "mrp_per_unit": "1.125",
-    "source_version": "pmbjp-2026-12-01"
-  },
-  {
-    "drug_code": "429",
-    "generic_name": "atorvastatin 10 mg + fenofibrate 160 mg",
-    "strength": "10 mg + 160 mg",
-    "form": "tablet",
-    "unit_size": "15's",
-    "units_per_pack": 15,
-    "unit_type": "tablet",
-    "mrp": "30.94",
-    "mrp_per_unit": "2.0627",
+    "drug_code": "44",
+    "generic_name": "amoxycillin 250 mg",
+    "strength": "250 mg",
+    "form": "capsule",
+    "unit_size": "10's",
+    "units_per_pack": 10,
+    "unit_type": "capsule",
+    "mrp": "13.13",
+    "mrp_per_unit": "1.313",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -429,6 +465,18 @@
     "unit_type": "capsule",
     "mrp": "36.09",
     "mrp_per_unit": "3.609",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
+    "drug_code": "456",
+    "generic_name": "atorvastatin 40 mg",
+    "strength": "40 mg",
+    "form": "tablet",
+    "unit_size": "10's",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "22.69",
+    "mrp_per_unit": "2.269",
     "source_version": "pmbjp-2026-12-01"
   },
   {
@@ -513,6 +561,30 @@
     "unit_type": "capsule",
     "mrp": "16.5",
     "mrp_per_unit": "1.65",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
+    "drug_code": "912",
+    "generic_name": "hydrochlorothiazide 12.5 mg",
+    "strength": "12.5 mg",
+    "form": "tablet",
+    "unit_size": "10's",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "5.63",
+    "mrp_per_unit": "0.563",
+    "source_version": "pmbjp-2026-12-01"
+  },
+  {
+    "drug_code": "949",
+    "generic_name": "lorazepam 2 mg",
+    "strength": "2 mg",
+    "form": "tablet",
+    "unit_size": "10's",
+    "units_per_pack": 10,
+    "unit_type": "tablet",
+    "mrp": "12.38",
+    "mrp_per_unit": "1.238",
     "source_version": "pmbjp-2026-12-01"
   }
 ]

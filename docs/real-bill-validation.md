@@ -19,9 +19,17 @@ BillGuard is tested on synthetic bills. A handful of real bills shows how it beh
    backend\.venv\Scripts\python.exe -m eval.check_real_bills
    ```
 
-   It lists every line BillGuard read (name, quantity, rate, amount), every row it could not understand, and every flag with its message. (To check one file the long way, from the `backend` folder: `python -m pipeline.cli check-image ..\evaleal_privateill_a.jpg --db dataaw\dev.sqlite`.)
-eal_privateill_a.jpg --db data
-aw\dev.sqlite` from the `backend` folder.)
+   It lists every line BillGuard read (name, quantity, rate, amount), every row it could not understand, and every flag with its message.
+
+   To get counts you can quote, label each bill and score it (numbers only, nothing from the bill is printed):
+
+   ```powershell
+   backend\.venv\Scripts\python.exe -m eval.score_real_bills --make-labels
+   # fix each eval\real_private\*.labels.json by hand against the paper bill, then:
+   backend\.venv\Scripts\python.exe -m eval.score_real_bills
+   ```
+
+   `--make-labels` writes a draft label file from what BillGuard read; correct it so it holds what the paper bill says, and add under `real_overcharges` each overcharge you verified yourself (check name and line number). The label files stay in the git-ignored folder.
 
 4. Read the bill yourself and fill in this table in your own notes (do not commit it with real shop names):
 

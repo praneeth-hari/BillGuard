@@ -30,6 +30,13 @@ _PUNCT_RE = re.compile(r"[^\w\s]")
 _HALF = Decimal("0.5")
 _DOUBLE = Decimal(2)
 _TWO_PLACES = Decimal("0.01")
+# Explicit pack markers inside a name: "10's" or "1x15". A bare number is a strength, not a pack.
+_PACK_MARKER_RE = re.compile(
+    r"\(?\s*(?:\b1\s*[x×*]\s*(\d{1,3})|\b(\d{1,3})\s*['’`]\s*s)(?![A-Za-z0-9])\s*\)?", re.IGNORECASE
+)
+_PACK_CELL_RE = re.compile(
+    r"(?:1\s*[x×*]\s*)?(\d{1,4})\s*(?:['’`]?\s*s|tab(?:let)?s?|cap(?:sule)?s?|ml|gm?)?\.?", re.IGNORECASE
+)
 
 UnitInterpretation = Literal["per_pack", "per_unit", "unclear"]
 
@@ -77,6 +84,21 @@ def normalise_bill_drug_name(text: str) -> str:
     cleaned = _PUNCT_RE.sub(" ", lowered)
     tokens = [_ABBREVIATIONS.get(tok, tok) for tok in cleaned.split()]
     return " ".join(tokens)
+
+
+def split_pack_marker(name: str) -> tuple[str, int | None]:
+    """Take a printed pack size out of a medicine name: "Dolo 650 15's" -> ("Dolo 650", 15)."""
+    found = _PACK_MARKER_RE.search(name)
+    if found is None:
+        return name, None
+    rest = " ".join(f"{name[: found.start()]} {name[found.end() :]}".split())
+    return (rest or name), int(found.group(1) or found.group(2)) or None
+
+
+def parse_pack_cell(text: str) -> int | None:
+    """Read the units in a Pack column cell: "10", "10's", "1x15", "100ml". Else None."""
+    found = _PACK_CELL_RE.fullmatch(text.strip())
+    return (int(found.group(1)) or None) if found else None
 
 
 class DrugIndex:
@@ -260,31 +282,33 @@ def resolve_unit_mrp(drug: IndexedDrug, billed_unit_price: Decimal) -> UnitResol
     return UnitResolution(interpretation="unclear", reference_mrp=None)
 
 
-def select_best_variant_and_unit(
+def select_variant_and_unit(
     match_res: MatchResult,
     billed_unit_price: Decimal,
+    bill_pack_units: int | None = None,
 ) -> tuple[IndexedDrug, UnitResolution]:
-    """Pick the pack variant whose MRP/unit MRP best matches billed_unit_price."""
-    candidates = match_res.variants if match_res.variants else (match_res.drug,)
-    best_drug = match_res.drug
-    best_res = resolve_unit_mrp(best_drug, billed_unit_price)
-    best_dist: Decimal | None = (
-        abs(billed_unit_price - best_res.reference_mrp)
-        if best_res.reference_mrp is not None
-        else None
-    )
+    """Choose the reference pack for a line without letting the billed price pick the size.
 
-    for cand in candidates[1:]:
-        res = resolve_unit_mrp(cand, billed_unit_price)
-        if res.reference_mrp is None:
-            continue
-        dist = abs(billed_unit_price - res.reference_mrp)
-        if best_dist is None or dist < best_dist:
-            best_drug = cand
-            best_res = res
-            best_dist = dist
+    A pack size printed on the bill decides. Without one, several listed sizes are only usable
+    when the price is clearly per unit for all of them; otherwise the line is "unclear". Among
+    equal sizes the highest MRP is the reference, so the choice never favours an accusation.
+    """
+    candidates = match_res.variants or (match_res.drug,)
+    # "1" says nothing about the size (one bottle, one strip), so it is ignored.
+    if bill_pack_units is not None and bill_pack_units > 1:
+        same_size = tuple(c for c in candidates if c.units_per_pack == bill_pack_units)
+        if not same_size:
+            return match_res.drug, UnitResolution(interpretation="unclear", reference_mrp=None)
+        candidates = same_size
 
-    return best_drug, best_res
+    highest = max(candidates, key=lambda c: c.mrp or Decimal(0))
+    if len({(c.units_per_pack, c.unit_type) for c in candidates}) == 1:
+        return highest, resolve_unit_mrp(highest, billed_unit_price)
+
+    if all(resolve_unit_mrp(c, billed_unit_price).interpretation == "per_unit" for c in candidates):
+        dearest_unit = max(candidates, key=lambda c: c.mrp_per_unit or Decimal(0))
+        return dearest_unit, resolve_unit_mrp(dearest_unit, billed_unit_price)
+    return highest, UnitResolution(interpretation="unclear", reference_mrp=None)
 
 
 def find_cheapest_generic(

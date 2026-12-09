@@ -450,6 +450,8 @@ def _build_couldnt_verify_summary(
         return s["unverified_ocr"]
     if "match_score" in vc or "matched_name" in vc:
         return s["unverified_match"]
+    if "pack_mrp" in vc:
+        return s["unverified_pack"]
     if check == "arithmetic" and "subtotal" in vc:
         return s["unverified_subtotal"]
     if check == "arithmetic" and vc.get("has_unparsed_rows"):

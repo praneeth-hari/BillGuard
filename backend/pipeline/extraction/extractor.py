@@ -69,6 +69,8 @@ class ExtractedLine:
     # MRP printed on the bill for this line (same unit as unit_price), when the bill has
     # both a Rate and an MRP column and the MRP was read confidently.
     mrp: Decimal | None = None
+    # Units in one pack, when the bill has a Pack column.
+    pack_units: int | None = None
 
 
 @dataclass(frozen=True)

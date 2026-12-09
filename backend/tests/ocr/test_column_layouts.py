@@ -44,6 +44,7 @@ def test_pack_size_mrp_layout_is_read_by_header() -> None:
     assert item.unit_price == Decimal("7.00")  # 70.00 per pack of 10
     assert item.expiry == "04/2025"
     assert item.batch == "AB123"
+    assert item.pack_units == 10
     assert (item.number_confidence or 0) > 0.8
 
 

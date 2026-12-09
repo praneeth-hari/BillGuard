@@ -3,14 +3,14 @@
   "bills_evaluated": 108,
   "preprocessing": "autocontrast",
   "llm_fallback": false,
-  "avg_seconds_per_bill": 4.545,
+  "avg_seconds_per_bill": 6.552,
   "extraction_correct_lines": 356,
   "extraction_total_lines": 366,
   "extraction_accuracy": 0.9727,
   "clean_bill_false_alarm_bills": 0,
   "clean_bills": 9,
   "overall_overcharge_precision": 1.0,
-  "overall_overcharge_recall": 0.4167,
+  "overall_overcharge_recall": 0.5,
   "per_check": {
     "above_mrp": {
       "planted": 18,
@@ -34,13 +34,13 @@
     },
     "ceiling_price": {
       "planted": 18,
-      "tp": 0,
+      "tp": 6,
       "fp": 0,
-      "review": 15,
-      "couldnt_verify": 3,
+      "review": 0,
+      "couldnt_verify": 12,
       "missed": 0,
       "precision": 1.0,
-      "recall": 0.0
+      "recall": 0.3333
     }
   },
   "generic_saving": {

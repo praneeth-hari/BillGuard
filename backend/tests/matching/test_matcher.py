@@ -17,8 +17,10 @@ from pipeline.matching.matcher import (
     find_cheapest_generic,
     match_drug,
     normalise_bill_drug_name,
+    parse_pack_cell,
     resolve_unit_mrp,
-    select_best_variant_and_unit,
+    select_variant_and_unit,
+    split_pack_marker,
 )
 
 
@@ -293,8 +295,8 @@ def test_normalise_bill_drug_name_splits_glued_tokens() -> None:
     assert normalise_bill_drug_name("Aeromont-BTablet") == "aeromont b tablet"
 
 
-def test_select_best_variant_picks_matching_pack_size() -> None:
-    """When a brand has multiple pack sizes, select the variant matching billed_unit_price."""
+def test_billed_price_never_picks_the_pack_size() -> None:
+    """With several pack sizes, only a size printed on the bill selects one."""
     small = IndexedDrug(
         id=1,
         brand_name="Acivir Cream",
@@ -322,7 +324,20 @@ def test_select_best_variant_picks_matching_pack_size() -> None:
     idx = DrugIndex([small, large])
     match_res = idx.match("Acivir Cream")
     assert match_res is not None
-    chosen, unit_res = select_best_variant_and_unit(match_res, Decimal("131.77"))
-    assert chosen.id == 2
-    assert unit_res.interpretation == "per_pack"
-    assert unit_res.reference_mrp == Decimal("146.41")
+    assert select_variant_and_unit(match_res, Decimal("131.77"))[1].interpretation == "unclear"
+
+    chosen, unit_res = select_variant_and_unit(match_res, Decimal("131.77"), bill_pack_units=5)
+    assert chosen.id == 1
+    assert unit_res.reference_mrp == Decimal("72.53")
+    assert select_variant_and_unit(match_res, Decimal("131.77"), 30)[1].interpretation == "unclear"
+
+    # A clearly per-gram price does not depend on the pack size; the dearer unit is the reference.
+    chosen, unit_res = select_variant_and_unit(match_res, Decimal("16.00"))
+    assert (chosen.id, unit_res.interpretation) == (2, "per_unit")
+
+
+def test_pack_marker_is_read_from_the_name_but_strength_is_not() -> None:
+    assert split_pack_marker("Dolo 650 Tablet 15's") == ("Dolo 650 Tablet", 15)
+    assert split_pack_marker("Pan 40 (1x15)") == ("Pan 40", 15)
+    assert split_pack_marker("Augmentin 625 Tablet") == ("Augmentin 625 Tablet", None)
+    assert [parse_pack_cell(c) for c in ("10", "10's", "1x15", "100ML", "A12")] == [10, 10, 15, 100, None]

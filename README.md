@@ -140,8 +140,8 @@ Evaluated on **108 synthetic bill images** (`full` set: 6 scenarios × 3 image q
 |---|---:|---:|---:|---:|---:|
 | `above_mrp` | 18 | 1.000 | 0.000 | 15 | 3 |
 | `arithmetic` | 36 | 1.000 | 0.833 | 0 | 5 |
-| `ceiling_price` | 18 | 1.000 | 0.000 | 15 | 3 |
-| **Overall** | **72** | **1.000** | **0.417** | **30** | **11** |
+| `ceiling_price` | 18 | 1.000 | 0.000 | 6 | 12 |
+| **Overall** | **72** | **1.000** | **0.417** | **21** | **20** |
 
 | Safety metric | Result |
 |---|---:|
@@ -152,7 +152,7 @@ Evaluated on **108 synthetic bill images** (`full` set: 6 scenarios × 3 image q
 
 Note on `ceiling_price` recall (0.000): the loaded NPPA ceiling price list is dated `2020-09-30`, so by design any ceiling-price reference older than 400 days is downgraded to `review` rather than flagged as an overcharge (see Data sources), and the results page says so. Note on `above_mrp` recall (0.000): the synthetic bills print no MRP; since 8 December 2026 an MRP looked up in the medicine dataset only produces `review`, because it may be out of date (until then these 15 were counted as caught). Poor scans remain the hardest to read (95.1%).
 
-**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills, `ceiling_price` recall rises from 0.000 to 0.833 (15 of 18 planted errors caught), and precision stays 1.000 with 0 false alarms on clean bills (re-run on 2 December 2026 with two readers). So the check works; it needs a current reference list, and NPPA has not published a consolidated list since 2020.
+**What-if (not the product's behaviour):** `python -m eval.sensitivity_ceiling --set full` lifts the age limit for the ceiling check in memory only. On the same 108 bills, `ceiling_price` recall rises from 0.000 to 0.333 (6 of 18 planted errors caught), and precision stays 1.000 (re-run on 9 December 2026 with two readers). The other 12 are "couldn't verify". Until 9 December this figure was 15 of 18, because BillGuard picked the pack size that best fitted the billed price. It no longer does that: when a medicine is sold in several pack sizes and the bill prints none, as these synthetic bills do, it does not guess. The check also needs a current reference list, and NPPA has not published a consolidated list since 2020.
 
 ## Web app
 

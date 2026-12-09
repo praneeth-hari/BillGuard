@@ -20,6 +20,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from rapidfuzz import fuzz
 
 from pipeline.extraction.extractor import ExtractedLine, parse_ocr_number
+from pipeline.matching.matcher import parse_pack_cell
 from pipeline.ocr.engine import OcrBox, OcrRow
 
 _ROLE_WORDS: dict[str, tuple[str, ...]] = {
@@ -231,6 +232,14 @@ def _first_number(items: list[tuple[str, float]]) -> tuple[Decimal, float] | Non
     return None
 
 
+def _pack_size(items: list[tuple[str, float]]) -> tuple[Decimal, float] | None:
+    """Units in one pack from the Pack column ("10", "10's", "1x15")."""
+    if not items:
+        return None
+    units = parse_pack_cell(" ".join(text for text, _ in items))
+    return (Decimal(units), min(conf for _, conf in items)) if units else None
+
+
 def _cell_text(items: list[tuple[str, float]] | None) -> str:
     return " ".join(text for text, _ in items or []).strip()
 
@@ -278,7 +287,7 @@ def parse_rows_with_layout(
             # With only an MRP column, the MRP is what was charged.
             rate = rate_pair or mrp_pair
             printed_mrp = mrp_pair if rate_pair is not None else None
-            pack = _first_number(role_cell(cells, "pack"))
+            pack = _pack_size(role_cell(cells, "pack"))
             expiry = None
             for text, _ in role_cell(cells, "expiry"):
                 expiry = normalise_expiry(text)
@@ -378,4 +387,9 @@ def _finish(entry: dict[str, object], line_no: int) -> ExtractedLine:
         recovered_field=recovered,
         source="columns",
         mrp=printed_mrp,
+        pack_units=(
+            int(pack_pair[0])  # type: ignore[index]
+            if pack_pair is not None and pack_pair[1] >= _MRP_MIN_CONFIDENCE  # type: ignore[index]
+            else None
+        ),
     )

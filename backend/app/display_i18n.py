@@ -92,6 +92,7 @@ DISPLAY_STRINGS: dict[SupportedLang, dict[str, str]] = {
         "ref_check": "Reference check",
         "unverified_ocr": "Bill text was not clear enough to verify reliably.",
         "unverified_match": "Could not match this medicine reliably to a reference price.",
+        "unverified_pack": "The pack size is not clear, so the price could not be compared.",
         "unverified_subtotal": "Extracted line totals did not match the printed subtotal.",
         "unverified_unparsed": (
             "Some table rows could not be read, so the bill total was not verified."
@@ -155,6 +156,7 @@ DISPLAY_STRINGS: dict[SupportedLang, dict[str, str]] = {
         "ref_check": "संदर्भ जांच",
         "unverified_ocr": "बिल का पाठ इतना स्पष्ट नहीं था कि भरोसे के साथ सत्यापित किया जा सके।",
         "unverified_match": "इस दवा का संदर्भ मूल्य से भरोसेमंद मिलान नहीं हो सका।",
+        "unverified_pack": "पैक का आकार साफ़ नहीं है, इसलिए कीमत की तुलना नहीं हो सकी।",
         "unverified_subtotal": "निकाली गई पंक्तियों का योग छपे उप-योग से मेल नहीं खाता।",
         "unverified_unparsed": "तालिका की कुछ पंक्तियाँ पढ़ी नहीं जा सकीं, इसलिए बिल का कुल योग सत्यापित नहीं हुआ।",
         "unverified_fallback": "इस मद को सत्यापित नहीं किया जा सका।",
@@ -216,6 +218,7 @@ DISPLAY_STRINGS: dict[SupportedLang, dict[str, str]] = {
         "ref_check": "సూచన తనిఖీ",
         "unverified_ocr": "బిల్లులోని అక్షరాలు స్పష్టంగా లేనందున నమ్మకంగా ధృవీకరించలేకపోయాము.",
         "unverified_match": "ఈ మందును సూచన ధరతో నమ్మకంగా సరిపోల్చలేకపోయాము.",
+        "unverified_pack": "ప్యాక్ పరిమాణం స్పష్టంగా లేనందున ధరను పోల్చలేకపోయాము.",
         "unverified_subtotal": "తీసిన వరుసల మొత్తం ముద్రించిన ఉప-మొత్తంతో సరిపోలలేదు.",
         "unverified_unparsed": "పట్టికలోని కొన్ని వరుసలు చదవలేకపోయాము, అందువల్ల బిల్లు మొత్తం ధృవీకరించబడలేదు.",
         "unverified_fallback": "ఈ అంశాన్ని ధృవీకరించలేకపోయాము.",

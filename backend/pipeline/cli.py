@@ -17,11 +17,14 @@ from pipeline.extraction.extractor import ExtractedLine, ExtractionResult, extra
 from pipeline.llm_guard.guard import LlmClient, parse_unparsed_row_with_llm
 from pipeline.matching.matcher import (
     DrugIndex,
+    IndexedDrug,
     find_ceiling_price,
     find_cheapest_generic,
-    select_best_variant_and_unit,
+    select_variant_and_unit,
+    split_pack_marker,
 )
 from pipeline.ocr.engine import OcrRow, PreprocessMode, run_ocr
+from pipeline.rules.constants import OCR_CONFIDENCE_THRESHOLD
 from pipeline.rules.engine import run_all_checks, total_possible_overcharge
 from pipeline.rules.expiry import parse_expiry
 from pipeline.rules.models import (
@@ -51,6 +54,69 @@ def _to_date(val: Any) -> date | None:
     return date.fromisoformat(str(val))
 
 
+def _unclear_pack_flag(
+    line_no: int,
+    name: str,
+    qty: Decimal,
+    unit_price: Decimal,
+    variants: tuple[IndexedDrug, ...],
+    *,
+    readable: bool,
+    source_version: str | None,
+) -> Flag:
+    """Result for a line whose pack size is unknown.
+
+    A price more than twice the MRP of every listed pack needs no pack size to look wrong, so it
+    is shown for review. Anything else is "couldn't verify". Neither carries a money amount.
+    """
+    mrps = [v.mrp for v in variants]
+    highest = max((m for m in mrps if m is not None), default=None)
+    if readable and highest is not None and None not in mrps and unit_price > 2 * highest:
+        return Flag(
+            check="above_mrp",
+            severity="review",
+            line_no=line_no,
+            amount=None,
+            evidence={
+                "bill_line_text": name,
+                "rule": "above_mrp",
+                "values_compared": {
+                    "unit_price": f"{unit_price:.2f}",
+                    "mrp": f"{highest:.2f}",
+                    "qty": str(qty),
+                },
+                "formula": "unit_price > 2 * highest listed pack MRP",
+                "mrp_source": "dataset",
+                "source": "Indian Medicine Dataset",
+                "source_version": source_version,
+            },
+            message=(
+                f"Line {line_no}: unit price {unit_price:.2f} is more than twice the highest "
+                f"database pack MRP {highest:.2f}; check the MRP on the pack."
+            ),
+        )
+
+    sizes = sorted({v.units_per_pack for v in variants if v.units_per_pack})
+    return Flag(
+        check="above_mrp",
+        severity="couldnt_verify",
+        line_no=line_no,
+        amount=None,
+        evidence={
+            "bill_line_text": name,
+            "rule": "unit_normalisation",
+            "values_compared": {
+                "billed_unit_price": str(unit_price),
+                "pack_mrp": str(highest),
+                "pack_sizes": ", ".join(str(n) for n in sizes),
+            },
+            "formula": "pack size from the bill, else 0.5x <= billed_unit_price <= 2x",
+            "unit_interpretation": "unclear",
+        },
+        message=f"Line {line_no}: pack size unclear; could not verify the price.",
+    )
+
+
 def match_bill_data(
     bill_data: dict[str, Any],
     session: Session,
@@ -66,7 +132,11 @@ def match_bill_data(
 ]:
     """Match bill items against reference datasets and build BillContext."""
     if index is None:
-        item_names = [str(it.get("name", "")) for it in bill_data.get("items", []) if it.get("name")]
+        item_names = [
+            split_pack_marker(str(it.get("name", "")))[0]
+            for it in bill_data.get("items", [])
+            if it.get("name")
+        ]
         drug_index = (
             DrugIndex.from_session_for_names(session, item_names)
             if item_names
@@ -105,40 +175,32 @@ def match_bill_data(
         if raw.get("recovered_field"):
             recovered_fields[idx] = str(raw["recovered_field"])
 
-        match_res = drug_index.match(name)
+        match_name, name_pack_units = split_pack_marker(name)
+        pack_units = raw.get("pack_units") or name_pack_units
+        match_res = drug_index.match(match_name)
         drug_match = match_res.drug_match if match_res is not None else None
 
         resolved_mrp = explicit_mrp
         mrp_source = "bill"
         matched_drug = match_res.drug if match_res is not None else None
         if match_res is not None:
-            matched_drug, unit_res = select_best_variant_and_unit(match_res, unit_price)
+            matched_drug, unit_res = select_variant_and_unit(match_res, unit_price, pack_units)
             unit_interpretations[idx] = unit_res.interpretation
             if explicit_mrp is None and unit_res.reference_mrp is not None:
                 resolved_mrp = unit_res.reference_mrp
                 mrp_source = "dataset"
             if unit_res.interpretation == "unclear" and explicit_mrp is None:
+                number_conf = raw.get("number_confidence")
+                confidence = min(ocr_conf, float(number_conf)) if number_conf is not None else ocr_conf
                 extra_unverified.append(
-                    Flag(
-                        check="above_mrp",
-                        severity="couldnt_verify",
-                        line_no=idx,
-                        amount=None,
-                        evidence={
-                            "bill_line_text": name,
-                            "rule": "unit_normalisation",
-                            "values_compared": {
-                                "billed_unit_price": str(unit_price),
-                                "pack_mrp": str(matched_drug.mrp),
-                                "mrp_per_unit": str(matched_drug.mrp_per_unit),
-                            },
-                            "formula": "0.5x <= billed_unit_price <= 2x",
-                            "unit_interpretation": "unclear",
-                        },
-                        message=(
-                            f"Line {idx}: billed unit price {unit_price} does not clearly "
-                            "match pack MRP or per-unit MRP; could not verify."
-                        ),
+                    _unclear_pack_flag(
+                        idx,
+                        name,
+                        qty,
+                        unit_price,
+                        match_res.variants or (matched_drug,),
+                        readable=confidence >= OCR_CONFIDENCE_THRESHOLD,
+                        source_version=drug_source_version,
                     )
                 )
 
@@ -381,6 +443,7 @@ def extraction_to_bill_dict(extraction: ExtractionResult) -> dict[str, Any]:
             "number_confidence": item.number_confidence,
             "recovered_field": item.recovered_field,
             "mrp": str(item.mrp) if item.mrp is not None else None,
+            "pack_units": item.pack_units,
         }
         for item in extraction.items
     ]

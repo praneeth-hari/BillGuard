@@ -166,3 +166,38 @@ def test_cli_duplicate_with_bill_level_date_only() -> None:
     engine.dispose()
 
     assert any(f.check == "duplicate" and f.severity == "review" and f.line_no == 2 for f in flags)
+
+
+def test_unknown_pack_size_is_unverified_unless_price_beats_every_pack() -> None:
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)() as session:
+        session.add_all(
+            Drug(
+                brand_name="Samplecet 10 Tablet",
+                composition="cetirizine 10 mg",
+                strength="10 mg",
+                form="tablet",
+                units_per_pack=units,
+                unit_type="tablet",
+                mrp=Decimal(mrp),
+                mrp_per_unit=Decimal(mrp) / units,
+                source_version="test-v1",
+            )
+            for units, mrp in ((10, "50.00"), (15, "75.00"))
+        )
+        session.commit()
+
+        def severities(price: str, name: str = "Samplecet 10 Tablet", conf: float = 0.99) -> list:
+            line = {"name": name, "qty": 1, "unit_price": price, "amount": price, "ocr_confidence": conf}
+            _, flags, total = check_bill_data({"items": [line]}, session)
+            assert total == 0
+            return [(f.check, f.severity) for f in flags]
+
+        assert severities("60.00") == [("above_mrp", "couldnt_verify")]
+        assert severities("200.00") == [("above_mrp", "review")]
+        assert severities("200.00", conf=0.5).count(("above_mrp", "review")) == 0
+        # The size printed with the name settles it: 60 is above the 10-pack MRP of 50.
+        assert severities("60.00", name="Samplecet 10 Tablet 10's") == [("above_mrp", "review")]
+        assert severities("60.00", name="Samplecet 10 Tablet 15's") == []
+    engine.dispose()

@@ -52,6 +52,14 @@ def test_disagreement_with_neither_adding_up_means_couldnt_verify() -> None:
     assert choose_line(first, second).number_confidence == 0.0
 
 
+def test_reading_rejected_by_its_own_parser_does_not_veto_a_clean_one() -> None:
+    clean = _line("Alerfix Total Tablet", "2", "235.82", "491.64", number_confidence=0.99)
+    scrambled = _line("Alerfix Total Tablet", "235.82", "491.64", "2", number_confidence=0.0)
+    for chosen in (choose_line(clean, scrambled), choose_line(scrambled, clean)):
+        assert (chosen.qty, chosen.unit_price, chosen.amount) == (clean.qty, clean.unit_price, clean.amount)
+        assert chosen.number_confidence == 0.99
+
+
 def test_lines_only_one_reader_found_are_kept() -> None:
     merged = merge_lines(
         [_line("Dolo 650 Tablet", "1", "30.00", "30.00")],

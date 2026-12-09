@@ -117,7 +117,7 @@ All money is `Decimal`, rounded half-up to 2 places. The total possible overchar
 |---|---:|---:|---:|---:|
 | **Hosted demo** (one reader, Render memory settings), CI set | 54 | **155 / 171 (90.6%)** | 1.000 | 0.361 |
 | CI gate on GitHub (one reader), CI set | 54 | 153 / 171 (89.5%) | 1.000 | 0.333 |
-| Local with the second reader, full set | 108 | 356 / 366 (97.3%) | 1.000 | 0.403 |
+| Local with the second reader, full set | 108 | 356 / 366 (97.3%) | 1.000 | 0.417 |
 
 No false alarms in any setup. Recall is deliberately low for two checks: synthetic bills print no MRP, and an MRP taken from the medicine dataset may be out of date, so `above_mrp` there gives "review" with no rupee amount. The loaded NPPA list is from 2020, so `ceiling_price` also gives "review" only. Both still appear on the report; neither is counted as a rupee overcharge. The history below explains how the reading figures were reached.
 
@@ -139,9 +139,9 @@ Evaluated on **108 synthetic bill images** (`full` set: 6 scenarios × 3 image q
 | Check (overcharge flags) | Planted | Precision | Recall | Review | Couldn't verify |
 |---|---:|---:|---:|---:|---:|
 | `above_mrp` | 18 | 1.000 | 0.000 | 15 | 3 |
-| `arithmetic` | 36 | 1.000 | 0.806 | 0 | 6 |
+| `arithmetic` | 36 | 1.000 | 0.833 | 0 | 5 |
 | `ceiling_price` | 18 | 1.000 | 0.000 | 15 | 3 |
-| **Overall** | **72** | **1.000** | **0.403** | **30** | **12** |
+| **Overall** | **72** | **1.000** | **0.417** | **30** | **11** |
 
 | Safety metric | Result |
 |---|---:|

@@ -4,10 +4,10 @@
 - **Bills evaluated:** 108
 - **Preprocessing:** autocontrast
 - **LLM fallback:** disabled
-- **Average time per bill:** 3.93s (total 424.6s)
+- **Average time per bill:** 4.54s (total 490.8s)
 - **Overall extraction accuracy:** 356/366 (97.3%)
 - **Clean-bill false-alarm rate:** 0/9 (0.0%)
-- **Overall false-alarm share:** 0/47 (0.0%)
+- **Overall false-alarm share:** 0/48 (0.0%)
 
 ## Extraction Accuracy by Difficulty
 
@@ -22,7 +22,7 @@
 | Difficulty | Check | Planted | Caught | Amt OK | Review | CouldntVerify | Missed | False Alarms |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | clean | above_mrp | 6 | 0 | 0 | 6 | 0 | 0 | 0 |
-| clean | arithmetic | 12 | 11 | 11 | 0 | 1 | 0 | 0 |
+| clean | arithmetic | 12 | 12 | 12 | 0 | 0 | 0 | 0 |
 | clean | ceiling_price | 6 | 0 | 0 | 5 | 1 | 0 | 0 |
 | clean | duplicate | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | clean | generic_saving | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
@@ -42,15 +42,15 @@
 | Check | Planted | TP | FP | Precision | Recall | Review | CouldntVerify | Missed |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | above_mrp | 18 | 0 | 0 | 1.000 | 0.000 | 15 | 3 | 0 |
-| arithmetic | 36 | 29 | 0 | 1.000 | 0.806 | 0 | 6 | 1 |
+| arithmetic | 36 | 30 | 0 | 1.000 | 0.833 | 0 | 5 | 1 |
 | ceiling_price | 18 | 0 | 0 | 1.000 | 0.000 | 15 | 3 | 0 |
-| **overall** | 72 | 29 | 0 | **1.000** | **0.403** | 30 | 12 | 1 |
+| **overall** | 72 | 30 | 0 | **1.000** | **0.417** | 30 | 11 | 1 |
 
 ## Generic Saving Check (Info Only)
 
 | Check | Planted | TP | FP | Precision | Recall | CouldntVerify | Missed |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| generic_saving | 3 | 2 | 2 | 0.500 | 0.667 | 1 | 0 |
+| generic_saving | 3 | 2 | 3 | 0.400 | 0.667 | 1 | 0 |
 
 ## 3 Worst-Performing Bills
 

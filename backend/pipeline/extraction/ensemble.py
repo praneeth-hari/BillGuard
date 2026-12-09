@@ -3,8 +3,9 @@
 BillGuard reads every bill twice, with two different OCR engines. Where they agree, the line is
 kept. Where they disagree, the reading whose numbers add up (quantity x rate = amount) wins.
 When they disagree and neither adds up, the numbers are marked unreliable (number confidence 0),
-which every price check treats as "couldn't verify". The engines never vote on a price: a number
-is only trusted if it is internally consistent or confirmed by both readers.
+which every price check treats as "couldn't verify". A reading that its own parser already
+rejected (number confidence 0 or a recomputed field) is not counted as a disagreement. The engines
+never vote on a price.
 
 Pure functions, no I/O.
 """
@@ -30,9 +31,16 @@ _ABS_TOLERANCE = Decimal("0.02")
 _REL_TOLERANCE = Decimal("0.005")
 
 
+def _numbers_rejected(line: ExtractedLine) -> bool:
+    """True when the parser itself did not trust the numbers (recomputed or scrambled columns)."""
+    return bool(line.recovered_field) or (
+        line.number_confidence is not None and line.number_confidence <= 0
+    )
+
+
 def line_adds_up(line: ExtractedLine) -> bool:
     """True when the numbers were read directly and quantity x rate reproduces the amount."""
-    if line.recovered_field or (line.number_confidence is not None and line.number_confidence <= 0):
+    if _numbers_rejected(line):
         return False
     tolerance = max(_ABS_TOLERANCE, abs(line.amount) * _REL_TOLERANCE)
     return abs(line.qty * line.unit_price - line.amount) <= tolerance
@@ -70,6 +78,12 @@ def choose_line(primary: ExtractedLine, second: ExtractedLine) -> ExtractedLine:
         if second.ocr_confidence >= primary.ocr_confidence:
             return _fuller_name(second, primary)
         return _fuller_name(primary, second)
+    # Neither adds up. A clean reading still stands against one its own parser rejected, so a
+    # real calculation error is not hidden by the other reader scrambling the columns.
+    if _numbers_rejected(second) and not _numbers_rejected(primary):
+        return _fuller_name(primary, second)
+    if _numbers_rejected(primary) and not _numbers_rejected(second):
+        return _fuller_name(second, primary)
     return dataclasses.replace(_fuller_name(primary, second), number_confidence=0.0)
 
 

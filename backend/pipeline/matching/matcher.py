@@ -400,6 +400,26 @@ def _forms_compatible(drug_form: str | None, ceiling_form: str | None) -> bool:
     return cf in _COMPATIBLE_FORMS.get(df, frozenset())
 
 
+def _ceiling_unit(unit: str | None) -> str:
+    """The unit a ceiling price is quoted per: "1 Tablet" -> "tablet", "1 ML" -> "ml"."""
+    text = (unit or "").strip().lower()
+    text = re.sub(r"^\d+\s*", "", text)
+    return {"capusle": "capsule", "gm": "g", "gram": "g"}.get(text, text)
+
+
+def _unit_compatible(drug_unit_type: str | None, ceiling_unit: str | None) -> bool:
+    """True when the ceiling is quoted per the same unit the drug is counted in.
+
+    A price per ml cannot be turned into a pack price when the pack is counted in vials (the
+    volume is unknown), and the other way round; using it would set the allowed price too low.
+    When the drug's unit is unknown only tablets and capsules, the common case, are accepted.
+    """
+    wanted = _ceiling_unit(ceiling_unit)
+    if drug_unit_type:
+        return _ceiling_unit(drug_unit_type) == wanted
+    return wanted in ("tablet", "capsule")
+
+
 def find_ceiling_price(
     drug: IndexedDrug,
     session: Session,
@@ -409,7 +429,8 @@ def find_ceiling_price(
 
     When the newest list gives several prices (they differ by pack), the highest is used, so the
     doubt never counts against the seller. A modified-release brand gets no ceiling, because the
-    plain product's lower price would wrongly apply to it.
+    plain product's lower price would wrongly apply to it. A price quoted per a different unit
+    than the drug is counted in (per ml against vials) is not used.
     """
     if not drug.composition or not drug.strength or _RELEASE_RE.search(drug.brand_name):
         return None
@@ -424,7 +445,9 @@ def find_ceiling_price(
         )
     )
     candidates = [
-        row for row in session.scalars(stmt).all() if _forms_compatible(drug.form, row.form)
+        row
+        for row in session.scalars(stmt).all()
+        if _forms_compatible(drug.form, row.form) and _unit_compatible(drug.unit_type, row.unit)
     ]
     if not candidates:
         return None

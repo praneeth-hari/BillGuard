@@ -367,3 +367,17 @@ def test_ceiling_uses_highest_price_and_skips_modified_release_brands(db_session
     assert found is not None and found.ceiling_price == Decimal("3.0000")  # newest list, highest
     assert find_ceiling_price(_drug("Glycomet 500 SR Tablet"), db_session) is None
     assert find_ceiling_price(_drug("Obimet Extended Release Tablet"), db_session) is None
+
+
+def test_ceiling_per_ml_is_not_used_for_a_drug_counted_in_vials(db_session: Session) -> None:
+    from datetime import date
+
+    db_session.add(
+        DBCeilingPrice(
+            formulation="metformin 500 mg", strength="500 mg", form="tablet", unit="1 ML",
+            ceiling_price=Decimal("2.00"), order_no="O", effective_date=date(2026, 4, 1),
+            source_version="v",
+        )
+    )
+    db_session.commit()
+    assert find_ceiling_price(_drug("Glycomet 500 Tablet"), db_session) is None

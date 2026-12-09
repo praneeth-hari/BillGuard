@@ -233,3 +233,25 @@ def test_ingest_generics_cleans_ww_wv_per_ml_and_duplicate_words(
     assert rows["117"].form == "mouthwash"
     assert rows["122"].generic_name == "ketoconazole 2%"
     assert rows["122"].form == "lotion"
+
+
+def test_ingest_ceiling_cleans_layout_noise_but_keeps_release_type(
+    db_session: Session, tmp_path: Path
+) -> None:
+    csv_path = tmp_path / "rows.csv"
+    csv_path.write_text(
+        "formulation,strength,form,unit,ceiling_price,order_no,effective_date,excluded_reason\n"
+        "Doxycycline,Tablet100mg,Tablet100mg,1 Tablet,1.25,S.O. 1(E),2026-04-01,\n"
+        "Hydrocortisone,Powder for Injection 100mg,Powder for Injection 100mg,1 Vial,45.87,S.O. 1(E),2026-04-01,\n"
+        "Dexamethasone,Injection 4mg/mL (Pack of 10ML),Injection 4mg/mL (Pack of 10ML),1 ML,1.61,S.O. 1(E),2026-04-01,\n"
+        "Metformin,Modified release Tablet 1000mg,Modified release Tablet 1000mg,1 Tablet,4.15,S.O. 1(E),2026-04-01,\n"
+        "Oxaliplatin,Injection 5 mg/mL,Injection 5 mg/mL,1 ML,10.00,S.O. 1(E),2026-04-01,revised 03-Nov-2026\n",
+        encoding="utf-8",
+    )
+    summary = ingest_ceiling(db_session, csv_path, "t")
+    assert (summary.rows_loaded, summary.skip_reasons["changed_by_a_later_order"]) == (4, 1)
+    rows = {(r.formulation, r.strength, r.form) for r in db_session.scalars(select(CeilingPrice))}
+    assert ("doxycycline 100 mg", "100 mg", "tablet") in rows
+    assert ("hydrocortisone 100 mg", "100 mg", "injection") in rows
+    assert ("dexamethasone 4 mg/mL", "4 mg/mL", "injection") in rows
+    assert any("modified release" in formulation for formulation, _, _ in rows)

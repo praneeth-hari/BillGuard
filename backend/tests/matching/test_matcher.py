@@ -341,3 +341,29 @@ def test_pack_marker_is_read_from_the_name_but_strength_is_not() -> None:
     assert split_pack_marker("Pan 40 (1x15)") == ("Pan 40", 15)
     assert split_pack_marker("Augmentin 625 Tablet") == ("Augmentin 625 Tablet", None)
     assert [parse_pack_cell(c) for c in ("10", "10's", "1x15", "100ML", "A12")] == [10, 10, 15, 100, None]
+
+
+def _drug(brand: str, composition: str = "metformin 500 mg") -> IndexedDrug:
+    return IndexedDrug(
+        id=1, brand_name=brand, normalised_name=normalise_bill_drug_name(brand),
+        composition=composition, strength="500 mg", form="tablet", mrp=None,
+        units_per_pack=10, unit_type="tablet", mrp_per_unit=None,
+    )
+
+
+def test_ceiling_uses_highest_price_and_skips_modified_release_brands(db_session: Session) -> None:
+    from datetime import date
+
+    db_session.add_all(
+        DBCeilingPrice(
+            formulation="metformin 500 mg", strength="500 mg", form="tablet", unit="1 Tablet",
+            ceiling_price=Decimal(price), order_no="O", effective_date=eff, source_version="v",
+        )
+        for price, eff in (("2.00", date(2026, 4, 1)), ("3.00", date(2026, 4, 1)), ("9.00", date(2020, 9, 30)))
+    )
+    db_session.commit()
+
+    found = find_ceiling_price(_drug("Glycomet 500 Tablet"), db_session)
+    assert found is not None and found.ceiling_price == Decimal("3.0000")  # newest list, highest
+    assert find_ceiling_price(_drug("Glycomet 500 SR Tablet"), db_session) is None
+    assert find_ceiling_price(_drug("Obimet Extended Release Tablet"), db_session) is None

@@ -38,6 +38,12 @@ _PACK_CELL_RE = re.compile(
     r"(?:1\s*[x×*]\s*)?(\d{1,4})\s*(?:['’`]?\s*s|tab(?:let)?s?|cap(?:sule)?s?|ml|gm?)?\.?", re.IGNORECASE
 )
 
+# Slow or timed release marked in a brand name. Such a product has its own ceiling, or none.
+_RELEASE_RE = re.compile(
+    r"\b(?:SR|CR|XR|XL|ER|MR|PR|OD|LA|CD)\b|sustained|extended|modified|prolonged|controlled",
+    re.IGNORECASE,
+)
+
 UnitInterpretation = Literal["per_pack", "per_unit", "unclear"]
 
 
@@ -399,8 +405,13 @@ def find_ceiling_price(
     session: Session,
     as_of: date | None = None,
 ) -> CeilingPrice | None:
-    """Find newest NPPA ceiling price (not after as_of) matching composition, strength, form."""
-    if not drug.composition or not drug.strength:
+    """Find newest NPPA ceiling price (not after as_of) matching composition, strength, form.
+
+    When the newest list gives several prices (they differ by pack), the highest is used, so the
+    doubt never counts against the seller. A modified-release brand gets no ceiling, because the
+    plain product's lower price would wrongly apply to it.
+    """
+    if not drug.composition or not drug.strength or _RELEASE_RE.search(drug.brand_name):
         return None
 
     ref_date = as_of or date.today()
@@ -411,19 +422,20 @@ def find_ceiling_price(
             DBCeilingPrice.strength == drug.strength,
             DBCeilingPrice.effective_date <= ref_date,
         )
-        .order_by(DBCeilingPrice.effective_date.desc())
     )
-    candidates = session.scalars(stmt).all()
-    for row in candidates:
-        if _forms_compatible(drug.form, row.form):
-            return CeilingPrice(
-                formulation=row.formulation,
-                strength=row.strength,
-                form=row.form,
-                unit=row.unit,
-                ceiling_price=row.ceiling_price,
-                order_no=row.order_no,
-                effective_date=row.effective_date,
-                source_version=row.source_version,
-            )
-    return None
+    candidates = [
+        row for row in session.scalars(stmt).all() if _forms_compatible(drug.form, row.form)
+    ]
+    if not candidates:
+        return None
+    row = max(candidates, key=lambda c: (c.effective_date, c.ceiling_price))
+    return CeilingPrice(
+        formulation=row.formulation,
+        strength=row.strength,
+        form=row.form,
+        unit=row.unit,
+        ceiling_price=row.ceiling_price,
+        order_no=row.order_no,
+        effective_date=row.effective_date,
+        source_version=row.source_version,
+    )

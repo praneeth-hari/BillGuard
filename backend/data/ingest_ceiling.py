@@ -26,6 +26,18 @@ _DATE_FORMATS = ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y")
 _MARKER_RE = re.compile(r"\([A-Z]\)", re.IGNORECASE)
 _UPDATED_DATE_RE = re.compile(r"Updated\s*:\s*(\d{2}\.\d{2}\.\d{4})", re.IGNORECASE)
 _COL_NUM_ROW_RE = re.compile(r"^\(\d+\)$")
+# Layout noise in gazette dosage cells. Release type and salt names are kept: they change price.
+_GLUED_FORM_RE = re.compile(r"\b(tablet|capsule|injection)(?=\d)", re.IGNORECASE)
+_POWDER_FOR_RE = re.compile(r"\bpowder\s+for\s+(?=injection)", re.IGNORECASE)
+_PACK_NOTE_RE = re.compile(r"\(\s*(?:pack\s+of\s+)?\d+\s*ml\s*\)|\(\s*as\s+licensed\s*\)", re.IGNORECASE)
+
+
+def _clean_dosage(text: str | None) -> str | None:
+    """"Tablet100mg" -> "Tablet 100mg"; drop "powder for" and pack-size notes."""
+    if text is None:
+        return None
+    text = _PACK_NOTE_RE.sub(" ", _POWDER_FOR_RE.sub("", _GLUED_FORM_RE.sub(r"\1 ", text)))
+    return clean_optional_text(text)
 
 _FORM_KEYWORDS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\btablets?\b", re.IGNORECASE), "tablet"),
@@ -221,6 +233,10 @@ def ingest_ceiling(
                 summary.skip("missing_formulation")
                 continue
 
+            if clean_optional_text(raw.get("excluded_reason")):
+                summary.skip("changed_by_a_later_order")
+                continue
+
             ceiling_price = parse_money(raw.get("ceiling_price"))
             if ceiling_price is None or ceiling_price <= 0:
                 summary.skip("missing_or_invalid_ceiling_price")
@@ -236,11 +252,11 @@ def ingest_ceiling(
                 summary.skip("missing_or_invalid_effective_date")
                 continue
 
-            raw_strength = clean_optional_text(raw.get("strength"))
+            raw_strength = _clean_dosage(clean_optional_text(raw.get("strength")))
             formulation, strength = _canonicalise_formulation_and_strength(
                 raw_formulation, raw_strength
             )
-            form = _extract_form(clean_optional_text(raw.get("form")))
+            form = _extract_form(_clean_dosage(clean_optional_text(raw.get("form"))))
             unit = clean_optional_text(raw.get("unit")) or ""
 
             batch.append(

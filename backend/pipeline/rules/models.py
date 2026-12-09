@@ -7,6 +7,9 @@ from typing import Any, Literal
 
 Severity = Literal["overcharge", "review", "info", "couldnt_verify"]
 
+# Evidence `source` for checks that compare the bill only with itself.
+BILL_SOURCE = "bill"
+
 
 @dataclass(frozen=True)
 class DrugMatch:
@@ -92,3 +95,18 @@ class Flag:
     amount: Decimal | None
     evidence: dict[str, Any]
     message: str
+
+    def __post_init__(self) -> None:
+        """Refuse a money amount that does not say where its reference came from."""
+        if self.amount is None:
+            return
+        if self.severity != "overcharge":
+            raise ValueError(f"{self.check}: only an overcharge may carry an amount")
+        missing = {"source", "source_version", "effective_date"} - self.evidence.keys()
+        if missing or not self.evidence.get("source"):
+            raise ValueError(f"{self.check}: money flag lacks {sorted(missing) or ['source']}")
+        # The bill has no version, and may have no readable date. An outside reference needs both.
+        if self.evidence["source"] != BILL_SOURCE and not (
+            self.evidence["source_version"] and self.evidence["effective_date"]
+        ):
+            raise ValueError(f"{self.check}: reference source needs a version and a date")

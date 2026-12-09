@@ -1,6 +1,11 @@
 """Above-MRP check: billed unit price exceeds printed or reference MRP."""
 
-from pipeline.rules._helpers import build_evidence, check_ocr_confidence, round_money
+from pipeline.rules._helpers import (
+    bill_source,
+    build_evidence,
+    check_ocr_confidence,
+    round_money,
+)
 from pipeline.rules.constants import FUZZY_MRP_THRESHOLD
 from pipeline.rules.models import BillContext, Flag
 
@@ -92,6 +97,7 @@ def check_above_mrp(context: BillContext) -> list[Flag]:
                         },
                         formula="(unit_price - mrp) * qty",
                         mrp_source="bill",
+                        **bill_source(item.item_date or context.as_of),
                     ),
                     message=(
                         f"Line {item.line_no}: unit price {item.unit_price} exceeds "

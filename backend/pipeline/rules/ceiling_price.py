@@ -90,6 +90,7 @@ def check_ceiling_price(
                             "qty": str(item.qty),
                         },
                         formula="(unit_price - (ceiling_price * (1 + gst_rate))) * qty",
+                        source="NPPA ceiling prices (DPCO 2013)",
                         order_no=ceiling.order_no,
                         effective_date=ceiling.effective_date.isoformat(),
                         source_version=ceiling.source_version,

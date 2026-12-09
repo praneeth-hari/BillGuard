@@ -3,7 +3,12 @@
 from dataclasses import replace
 from decimal import Decimal
 
-from pipeline.rules._helpers import build_evidence, check_ocr_confidence, round_money
+from pipeline.rules._helpers import (
+    bill_source,
+    build_evidence,
+    check_ocr_confidence,
+    round_money,
+)
 from pipeline.rules.constants import ARITHMETIC_TOLERANCE, OCR_CONFIDENCE_THRESHOLD
 from pipeline.rules.models import BillContext, Flag
 
@@ -87,6 +92,7 @@ def check_arithmetic(context: BillContext) -> list[Flag]:
                             "tolerance": str(ARITHMETIC_TOLERANCE),
                         },
                         formula="amount - (qty * unit_price) > 1",
+                        **bill_source(item.item_date or context.as_of),
                     ),
                     message=(
                         f"Line {item.line_no}: billed amount {item.amount} exceeds "
@@ -181,6 +187,7 @@ def check_arithmetic(context: BillContext) -> list[Flag]:
                             "tolerance": str(ARITHMETIC_TOLERANCE),
                         },
                         formula="bill_total - (sum(line_amounts) + tax_total - discount_total) > 1",
+                        **bill_source(context.as_of),
                     ),
                     message=(
                         f"Bill total {context.bill_total} exceeds expected total "

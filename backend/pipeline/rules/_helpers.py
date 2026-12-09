@@ -1,10 +1,11 @@
 """Shared evidence, rounding, and confidence helpers for rules checks."""
 
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from pipeline.rules.constants import DRUG_MATCH_THRESHOLD, OCR_CONFIDENCE_THRESHOLD
-from pipeline.rules.models import Flag, LineItem
+from pipeline.rules.models import BILL_SOURCE, Flag, LineItem
 
 _TWO_PLACES = Decimal("0.01")
 
@@ -30,6 +31,15 @@ def build_evidence(
     }
     evidence.update(extra)
     return evidence
+
+
+def bill_source(bill_date: date | None) -> dict[str, str | None]:
+    """Source fields for evidence taken from the bill itself."""
+    return {
+        "source": BILL_SOURCE,
+        "source_version": None,
+        "effective_date": bill_date.isoformat() if bill_date else None,
+    }
 
 
 def check_ocr_confidence(check: str, item: LineItem) -> Flag | None:

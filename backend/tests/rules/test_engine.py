@@ -3,6 +3,9 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
+from pipeline.rules._helpers import bill_source
 from pipeline.rules.engine import run_all_checks, total_possible_overcharge
 from pipeline.rules.models import (
     BillContext,
@@ -22,7 +25,7 @@ def test_total_possible_overcharge_sums_only_overcharge_flags() -> None:
             severity="overcharge",
             line_no=1,
             amount=Decimal("25.50"),
-            evidence={},
+            evidence=bill_source(None),
             message="above mrp",
         ),
         Flag(
@@ -30,7 +33,7 @@ def test_total_possible_overcharge_sums_only_overcharge_flags() -> None:
             severity="overcharge",
             line_no=2,
             amount=Decimal("10.25"),
-            evidence={},
+            evidence=bill_source(None),
             message="above ceiling",
         ),
         Flag(
@@ -154,3 +157,18 @@ def test_total_possible_overcharge_does_not_double_count_above_mrp_and_ceiling()
 
     assert total_possible_overcharge(flags) == Decimal("30.00")
 
+
+
+def test_money_flag_must_say_where_its_reference_came_from() -> None:
+    def make(evidence: dict, severity: str = "overcharge") -> Flag:
+        return Flag("above_mrp", severity, 1, Decimal("5.00"), evidence, "msg")
+
+    outside = {"source": "NPPA", "source_version": "v1", "effective_date": "2026-01-01"}
+    make(outside)
+    make(bill_source(None))  # the bill has no version and may have no date
+    for bad in ({}, {**outside, "source": ""}, {**outside, "source_version": None},
+                {**outside, "effective_date": None}):
+        with pytest.raises(ValueError):
+            make(bad)
+    with pytest.raises(ValueError):
+        make(outside, severity="review")
